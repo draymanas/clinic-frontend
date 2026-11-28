@@ -2718,7 +2718,7 @@ const handleDoctorSearch = () => {
     return doctorPhone;
   })();
 
-  const finalMessage = currentDoc ? `
+const finalMessage = currentDoc ? `
 🧾 فاتورة مستحقات منصة دكتور
 
 رقم الفاتورة: ${invoiceNumber}
@@ -2733,8 +2733,7 @@ const handleDoctorSearch = () => {
 
 إجمالي الكشوفات المكتملة: ${money(totalAmount)} ج.م
 مستحقات المنصة 20%: ${money(platformFee)} ج.م
-خصم الإدارة ${discountRate}%: ${money(discountAmount)} ج.م
-
+${discountAmount > 0 ? `خصم الإدارة ${discountRate}%: ${money(discountAmount)} ج.م\n` : ''}
 ✅ صافي المستحق للمنصة: ${money(finalAmount)} ج.م
 
 طرق السداد:
@@ -2817,11 +2816,16 @@ const checkResponse = await fetch(
           invoice_year: Number(selectedYear),
           invoice_month: Number(selectedMonth),
           invoice_total: Number(finalAmount),
-        notes:
-  `عدد الكشوفات المكتملة: ${completedAppointments.length}` +
-  ` | عمولة المنصة: ${money(platformFee)} جنيه` +
-  ` | خصم الإدارة: ${discountRate}%` +
-  ` | قيمة الخصم: ${money(discountAmount)} جنيه`
+       notes: [
+  `عدد الكشوفات المكتملة: ${completedAppointments.length}`,
+  `عمولة المنصة: ${money(platformFee)} جنيه`,
+  ...(discountAmount > 0
+    ? [
+        `خصم الإدارة: ${discountRate}%`,
+        `قيمة الخصم: ${money(discountAmount)} جنيه`
+      ]
+    : [])
+].join(' | ')
         })
       }
     );
@@ -2985,11 +2989,16 @@ const issueBulkInvoices = async () => {
               invoice_year: Number(selectedYear),
               invoice_month: Number(selectedMonth),
               invoice_total: Number(row.finalAmount),
-              notes:
-                `عدد الكشوفات المكتملة: ${row.completed}` +
-                ` | عمولة المنصة: ${money(row.platformFee)} جنيه` +
-                ` | خصم الإدارة: ${row.discountRate}%` +
-                ` | قيمة الخصم: ${money(row.discountAmount)} جنيه`
+              notes: [
+  `عدد الكشوفات المكتملة: ${row.completed}`,
+  `عمولة المنصة: ${money(row.platformFee)} جنيه`,
+  ...(Number(row.discountAmount) > 0
+    ? [
+        `خصم الإدارة: ${row.discountRate}%`,
+        `قيمة الخصم: ${money(row.discountAmount)} جنيه`
+      ]
+    : [])
+].join(' | ')
             })
           }
         );
@@ -4398,12 +4407,18 @@ const downloadMonthlyReportPDF = async () => {
                 <b>{money(platformFee)} ج.م</b>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                <span>خصم الإدارة ({discountRate}%)</span>
-                <b style={{ color: '#dc2626' }}>
-                  - {money(discountAmount)} ج.م
-                </b>
-              </div>
+              {Number(discountAmount) > 0 && (
+  <div style={{
+    display: 'flex',
+    justifyContent: 'space-between',
+    gap: '12px'
+  }}>
+    <span>خصم الإدارة ({discountRate}%)</span>
+    <b style={{ color: '#dc2626' }}>
+      - {money(discountAmount)} ج.م
+    </b>
+  </div>
+)}
 
               <div style={{
                 borderTop: '2px solid #0284c7',
