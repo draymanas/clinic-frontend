@@ -2738,7 +2738,7 @@ ${discountAmount > 0 ? `خصم الإدارة ${discountRate}%: ${money(discount
 
 طرق السداد:
 فودافون كاش: 01032368436
-إنستاباي: draymanas@instapay
+إنستاباي: 01225929828
 
 برجاء إرسال صورة إيصال التحويل بعد السداد.
 ` : '';
@@ -4448,7 +4448,7 @@ const downloadMonthlyReportPDF = async () => {
             }}>
               <b>طرق السداد:</b>
               <div>فودافون كاش: 01032368436</div>
-              <div>إنستاباي: draymanas@instapay</div>
+              <div>إنستاباي: 01225929828</div>
 
               <div style={{ marginTop: '9px' }}>
                 ملاحظة: تُحتسب عمولة المنصة على الحجوزات المكتملة فقط،
