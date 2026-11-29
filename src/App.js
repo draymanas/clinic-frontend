@@ -2151,7 +2151,19 @@ const [doctorDiscounts, setDoctorDiscounts] = React.useState({});
 const [issuingBulkInvoices, setIssuingBulkInvoices] = React.useState(false);
 const [bulkIssueResults, setBulkIssueResults] = React.useState(null);
 const [downloadingMonthlyReport, setDownloadingMonthlyReport] = React.useState(false);
+// ==========================================
+// 🟢 علامات السداد اليدوية - محلية على الجهاز فقط
+// ==========================================
 
+const [manualPaidMarks, setManualPaidMarks] = React.useState(() => {
+  try {
+    return JSON.parse(
+      localStorage.getItem('doctoreg_manual_paid_marks') || '{}'
+    );
+  } catch {
+    return {};
+  }
+});
 const monthlyReportRef = React.useRef(null);
   // سجل جميع فواتير الطبيب
 const [doctorInvoiceHistory, setDoctorInvoiceHistory] = React.useState([]);
@@ -3206,6 +3218,34 @@ const handleRecordPayment = async () => {
     }
   };
 
+// مفتاح مستقل لكل طبيب ولكل شهر وسنة
+const getManualPaymentKey = (doctorId) => {
+  return `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${doctorId}`;
+};
+
+// تغيير العلامة اليدوية وحفظها في المتصفح
+const toggleManualPaidMark = (doctorId) => {
+  const key = getManualPaymentKey(doctorId);
+  const nextMarks = {
+    ...manualPaidMarks,
+    [key]: !manualPaidMarks[key]
+  };
+
+  setManualPaidMarks(nextMarks);
+
+  try {
+    localStorage.setItem(
+      'doctoreg_manual_paid_marks',
+      JSON.stringify(nextMarks)
+    );
+  } catch (error) {
+    console.error('تعذر حفظ علامة السداد:', error);
+    alert('تعذر حفظ العلامة على هذا المتصفح.');
+  }
+};
+
+
+
 // ==========================================
 // 📄 تنزيل التقرير الشهري الشامل PDF
 // ==========================================
@@ -3266,6 +3306,83 @@ const downloadMonthlyReportPDF = async () => {
   }
 };
 
+// ==========================================
+// 📊 تصدير التقرير الشهري إلى Excel-compatible CSV
+// ==========================================
+
+const downloadMonthlyReportExcel = () => {
+  if (monthlyReportRows.length === 0) {
+    alert('لا توجد بيانات لتصديرها.');
+    return;
+  }
+
+  const headers = [
+    'كود الطبيب',
+    'اسم الطبيب',
+    'حالة السداد اليدوية',
+    'إجمالي الحجوزات',
+    'مكتمل',
+    'معلق',
+    'غائب',
+    'ملغي',
+    'سعر الكشف',
+    'إجمالي الكشوفات',
+    'عمولة المنصة',
+    'نسبة الخصم',
+    'قيمة الخصم',
+    'صافي المستحق'
+  ];
+
+  const escapeCSV = (value) => {
+    const text = String(value ?? '');
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+
+  const rows = monthlyReportRows.map(row => {
+    const isPaid = !!manualPaidMarks[getManualPaymentKey(row.doctorId)];
+
+    return [
+      row.doctorId,
+      row.doctorName,
+      isPaid ? 'تم السداد يدويًا' : 'غير مدفوع',
+      row.total,
+      row.completed,
+      row.pending,
+      row.absent,
+      row.cancelled,
+      row.fee,
+      row.totalAmount,
+      row.platformFee,
+      `${row.discountRate}%`,
+      row.discountAmount,
+      row.finalAmount
+    ];
+  });
+
+  const csvContent = [
+    headers.map(escapeCSV).join(','),
+    ...rows.map(row => row.map(escapeCSV).join(','))
+  ].join('\r\n');
+
+  // BOM لضمان ظهور اللغة العربية بصورة صحيحة في Excel
+  const blob = new Blob(
+    ['\uFEFF' + csvContent],
+    { type: 'text/csv;charset=utf-8;' }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download =
+    `Monthly-Accounting-${selectedYear}-${String(selectedMonth).padStart(2, '0')}.csv`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
+};
   // ==========================================
   // إرسال رسالة واتساب
   // ==========================================
@@ -3472,25 +3589,49 @@ const downloadMonthlyReportPDF = async () => {
         {monthName} {selectedYear} — جميع العيادات التي لديها حجوزات
       </p>
     </div>
+<div style={{
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '8px'
+}}>
 
-    <button
-      type="button"
-      onClick={downloadMonthlyReportPDF}
-      disabled={downloadingMonthlyReport || monthlyReportRows.length === 0}
-      style={{
-        padding: '11px 17px',
-        background: downloadingMonthlyReport ? '#94a3b8' : '#0284c7',
-        color: '#fff',
-        border: 'none',
-        borderRadius: '9px',
-        fontWeight: '800',
-        cursor: downloadingMonthlyReport ? 'wait' : 'pointer'
-      }}
-    >
-      {downloadingMonthlyReport
-        ? '⏳ جاري إعداد التقرير...'
-        : '📄 تحميل التقرير الشهري PDF'}
-    </button>
+  <button
+    type="button"
+    onClick={downloadMonthlyReportPDF}
+    disabled={downloadingMonthlyReport || monthlyReportRows.length === 0}
+    style={{
+      padding: '11px 17px',
+      background: downloadingMonthlyReport ? '#94a3b8' : '#0284c7',
+      color: '#fff',
+      border: 'none',
+      borderRadius: '9px',
+      fontWeight: '800',
+      cursor: downloadingMonthlyReport ? 'wait' : 'pointer'
+    }}
+  >
+    {downloadingMonthlyReport
+      ? '⏳ جاري إعداد التقرير...'
+      : '📄 تحميل PDF'}
+  </button>
+
+  <button
+    type="button"
+    onClick={downloadMonthlyReportExcel}
+    disabled={monthlyReportRows.length === 0}
+    style={{
+      padding: '11px 17px',
+      background: '#15803d',
+      color: '#fff',
+      border: 'none',
+      borderRadius: '9px',
+      fontWeight: '800',
+      cursor: monthlyReportRows.length === 0 ? 'not-allowed' : 'pointer'
+    }}
+  >
+    📊 تحميل Excel
+  </button>
+
+</div>
   </div>
 
   {/* ملخص إجمالي الشهر */}
@@ -3721,20 +3862,21 @@ const downloadMonthlyReportPDF = async () => {
       }}>
         <thead>
           <tr>
-            {[
-              'كود العيادة',
-              'اسم الطبيب',
-              'إجمالي الحجوزات',
-              'مكتمل',
-              'معلق',
-              'غائب',
-              'ملغي',
-              'سعر الكشف',
-              'إجمالي الكشوفات',
-              'عمولة المنصة',
-              'الخصم',
-              'صافي المستحق'
-            ].map(label => (
+           {[
+  'كود العيادة',
+  'اسم الطبيب',
+  'إجمالي الحجوزات',
+  'مكتمل',
+  'معلق',
+  'غائب',
+  'ملغي',
+  'سعر الكشف',
+  'إجمالي الكشوفات',
+  'عمولة المنصة',
+  'الخصم',
+  'صافي المستحق',
+  'حالة السداد'
+].map(label => (
               <th key={label} style={styles.th}>
                 {label}
               </th>
@@ -3746,7 +3888,7 @@ const downloadMonthlyReportPDF = async () => {
           {monthlyReportRows.length === 0 ? (
             <tr>
               <td
-                colSpan={12}
+                colSpan={13}
                 style={{
                   ...styles.td,
                   textAlign: 'center',
@@ -3773,11 +3915,57 @@ const downloadMonthlyReportPDF = async () => {
                   {row.discountRate}% — {money(row.discountAmount)}
                 </td>
                 <td style={{
-                  ...styles.td,
-                  fontWeight: '800'
-                }}>
-                  {money(row.finalAmount)}
-                </td>
+  ...styles.td,
+  fontWeight: '800'
+}}>
+  {money(row.finalAmount)}
+</td>
+
+{/* حالة السداد اليدوية */}
+<td style={{
+  ...styles.td,
+  textAlign: 'center',
+  whiteSpace: 'nowrap'
+}}>
+  {(() => {
+    const isPaid = !!manualPaidMarks[
+      getManualPaymentKey(row.doctorId)
+    ];
+
+    return (
+      <button
+        type="button"
+        onClick={() => toggleManualPaidMark(row.doctorId)}
+        title="اضغط لتغيير علامة السداد اليدوية"
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '7px',
+          padding: '7px 12px',
+          border: 'none',
+          borderRadius: '8px',
+          background: isPaid ? '#dcfce7' : '#fee2e2',
+          color: isPaid ? '#15803d' : '#b91c1c',
+          fontWeight: '800',
+          cursor: 'pointer',
+          minWidth: '115px'
+        }}
+      >
+        <span style={{
+          width: '13px',
+          height: '13px',
+          borderRadius: '3px',
+          border: `2px solid ${isPaid ? '#15803d' : '#b91c1c'}`,
+          background: isPaid ? '#15803d' : '#fff',
+          display: 'inline-block'
+        }} />
+
+        {isPaid ? 'تم السداد' : 'غير مدفوع'}
+      </button>
+    );
+  })()}
+</td>
               </tr>
             ))
           )}
@@ -3799,6 +3987,7 @@ const downloadMonthlyReportPDF = async () => {
               <td style={styles.td}><b>{money(monthlyReportTotals.platformFee)}</b></td>
               <td style={styles.td}><b>{money(monthlyReportTotals.discountAmount)}</b></td>
               <td style={styles.td}><b>{money(monthlyReportTotals.finalAmount)}</b></td>
+              <td style={styles.td}>—</td>
             </tr>
           </tfoot>
         )}
@@ -3831,6 +4020,7 @@ const downloadMonthlyReportPDF = async () => {
           <th style={styles.th}>العمولة</th>
           <th style={styles.th}>الخصم %</th>
           <th style={styles.th}>صافي الفاتورة</th>
+          <th style={styles.th}>حالة السداد</th>
         </tr>
       </thead>
 
@@ -3889,6 +4079,47 @@ const downloadMonthlyReportPDF = async () => {
               color: '#047857'
             }}>
               {money(row.finalAmount)} ج.م
+            </td>
+
+            <td style={styles.td}>
+              {(() => {
+                const isPaid = !!manualPaidMarks[
+                  getManualPaymentKey(row.doctorId)
+                ];
+
+                return (
+                  <button
+                    type="button"
+                    onClick={() => toggleManualPaidMark(row.doctorId)}
+                    title="اضغط لتغيير علامة السداد اليدوية"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '7px',
+                      padding: '7px 12px',
+                      border: 'none',
+                      borderRadius: '8px',
+                      background: isPaid ? '#dcfce7' : '#fee2e2',
+                      color: isPaid ? '#15803d' : '#b91c1c',
+                      fontWeight: '800',
+                      cursor: 'pointer',
+                      minWidth: '115px'
+                    }}
+                  >
+                    <span style={{
+                      width: '13px',
+                      height: '13px',
+                      borderRadius: '3px',
+                      border: `2px solid ${isPaid ? '#15803d' : '#b91c1c'}`,
+                      background: isPaid ? '#15803d' : '#fff',
+                      display: 'inline-block'
+                    }} />
+
+                    {isPaid ? 'تم السداد' : 'غير مدفوع'}
+                  </button>
+                );
+              })()}
             </td>
           </tr>
         ))}
