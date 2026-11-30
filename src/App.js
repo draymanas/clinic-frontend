@@ -3223,6 +3223,41 @@ const getManualPaymentKey = (doctorId) => {
   return `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${doctorId}`;
 };
 
+// ==========================================
+// 🟡 علامات المطالبة اليدوية
+// ==========================================
+
+const [manualClaimMarks, setManualClaimMarks] = React.useState(() => {
+  try {
+    return JSON.parse(
+      localStorage.getItem('doctoreg_manual_claim_marks') || '{}'
+    );
+  } catch {
+    return {};
+  }
+});
+
+const toggleManualClaimMark = (doctorId) => {
+  const key = getManualPaymentKey(doctorId);
+
+  const nextMarks = {
+    ...manualClaimMarks,
+    [key]: !manualClaimMarks[key]
+  };
+
+  setManualClaimMarks(nextMarks);
+
+  try {
+    localStorage.setItem(
+      'doctoreg_manual_claim_marks',
+      JSON.stringify(nextMarks)
+    );
+  } catch (error) {
+    console.error('تعذر حفظ علامة المطالبة:', error);
+    alert('تعذر حفظ علامة المطالبة على هذا المتصفح.');
+  }
+};
+
 // تغيير العلامة اليدوية وحفظها في المتصفح
 const toggleManualPaidMark = (doctorId) => {
   const key = getManualPaymentKey(doctorId);
@@ -3319,6 +3354,7 @@ const downloadMonthlyReportExcel = () => {
   const headers = [
     'كود الطبيب',
     'اسم الطبيب',
+    'حالة المطالبة',
     'حالة السداد اليدوية',
     'إجمالي الحجوزات',
     'مكتمل',
@@ -3340,11 +3376,13 @@ const downloadMonthlyReportExcel = () => {
 
   const rows = monthlyReportRows.map(row => {
     const isPaid = !!manualPaidMarks[getManualPaymentKey(row.doctorId)];
+    const isClaimed = !!manualClaimMarks[getManualPaymentKey(row.doctorId)];
 
     return [
       row.doctorId,
       row.doctorName,
       isPaid ? 'تم السداد يدويًا' : 'غير مدفوع',
+      isClaimed ? 'تم المطالبة يدويًا' : 'غير مطالب',
       row.total,
       row.completed,
       row.pending,
@@ -3888,7 +3926,7 @@ const downloadMonthlyReportExcel = () => {
           {monthlyReportRows.length === 0 ? (
             <tr>
               <td
-                colSpan={13}
+                colSpan={14}
                 style={{
                   ...styles.td,
                   textAlign: 'center',
@@ -3919,6 +3957,52 @@ const downloadMonthlyReportExcel = () => {
   fontWeight: '800'
 }}>
   {money(row.finalAmount)}
+</td>
+
+{/* ==========================================
+    حالة المطالبة اليدوية
+========================================== */}
+<td style={{
+  ...styles.td,
+  textAlign: 'center',
+  whiteSpace: 'nowrap'
+}}>
+  {(() => {
+    const claimKey = getManualPaymentKey(row.doctorId);
+    const isClaimed = !!manualClaimMarks[claimKey];
+
+    return (
+      <button
+        type="button"
+        onClick={() => toggleManualClaimMark(row.doctorId)}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '7px',
+          padding: '7px 12px',
+          border: 'none',
+          borderRadius: '8px',
+          background: isClaimed ? '#dcfce7' : '#fef3c7',
+          color: isClaimed ? '#15803d' : '#a16207',
+          fontWeight: '800',
+          cursor: 'pointer',
+          minWidth: '125px'
+        }}
+      >
+        <span style={{
+          width: '13px',
+          height: '13px',
+          borderRadius: '3px',
+          border: `2px solid ${isClaimed ? '#15803d' : '#a16207'}`,
+          background: isClaimed ? '#15803d' : '#fff',
+          display: 'inline-block'
+        }} />
+
+        {isClaimed ? 'تمت المطالبة' : 'لم تتم المطالبة'}
+      </button>
+    );
+  })()}
 </td>
 
 {/* حالة السداد اليدوية */}
@@ -3987,6 +4071,7 @@ const downloadMonthlyReportExcel = () => {
               <td style={styles.td}><b>{money(monthlyReportTotals.platformFee)}</b></td>
               <td style={styles.td}><b>{money(monthlyReportTotals.discountAmount)}</b></td>
               <td style={styles.td}><b>{money(monthlyReportTotals.finalAmount)}</b></td>
+              <td style={styles.td}>—</td>
               <td style={styles.td}>—</td>
             </tr>
           </tfoot>
