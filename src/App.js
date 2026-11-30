@@ -2344,41 +2344,33 @@ const fetchSavedPayments = async () => {
     'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
   ];
 
-  const COMMISSION_RATE = 0.20;
+// ==========================================
+// 💰 نسب عمولة المنصة حسب التخصص
+// ==========================================
 
-  const styles = {
-    input: {
-      width: '100%',
-      padding: '12px',
-      border: '1px solid #cbd5e1',
-      borderRadius: '10px',
-      background: '#fff',
-      boxSizing: 'border-box',
-      fontSize: '14px',
-      fontFamily: 'inherit'
-    },
-    card: {
-      background: '#fff',
-      padding: '20px',
-      borderRadius: '14px',
-      border: '1px solid #e2e8f0'
-    },
-    th: {
-      padding: '11px',
-      textAlign: 'right',
-      background: '#e2e8f0',
-      color: '#0f172a',
-      border: '1px solid #cbd5e1',
-      fontSize: '12px'
-    },
-    td: {
-      padding: '10px',
-      border: '1px solid #e2e8f0',
-      fontSize: '12px',
-      color: '#334155'
-    }
-  };
+const COMMISSION_RATE = 0.20; // باقي التخصصات 20%
+const DENTIST_COMMISSION_RATE = 0.50; // الأسنان 50%
 
+const getDoctorCommissionRate = (doctor) => {
+  const specialties = [
+    doctor?.specialty,
+    doctor?.additional_specialty
+  ];
+
+  const isDentist = specialties.some(specialty => {
+    const normalized = String(specialty || '')
+      .trim()
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/[ًٌٍَُِّْـ]/g, '');
+
+    return normalized.includes('اسنان');
+  });
+
+  return isDentist
+    ? DENTIST_COMMISSION_RATE
+    : COMMISSION_RATE;
+};
   // ==========================================
   // دوال مساعدة
   // ==========================================
@@ -2502,8 +2494,13 @@ const monthlyReportRows = doctorsList.map(doc => {
 
   const fee = Math.max(0, Number(doc.fee) || 0);
 
-  const totalAmount = completed * fee;
-  const platformFee = totalAmount * COMMISSION_RATE;
+const totalAmount = completed * fee;
+
+// تحديد نسبة العمولة حسب تخصص الطبيب
+const commissionRate = getDoctorCommissionRate(doc);
+const commissionPercent = Math.round(commissionRate * 100);
+
+const platformFee = totalAmount * commissionRate;
 
   const effectiveDiscount = Math.min(
     100,
@@ -2532,6 +2529,8 @@ const monthlyReportRows = doctorsList.map(doc => {
     fee,
     totalAmount,
     platformFee,
+    commissionRate,
+    commissionPercent,
     discountRate: effectiveDiscount,
     discountAmount,
     finalAmount
@@ -2681,7 +2680,11 @@ const handleDoctorSearch = () => {
   const totalAmount =
     completedAppointments.length * consultationFee;
 
-  const platformFee = totalAmount * COMMISSION_RATE;
+ // تحديد نسبة العمولة حسب تخصص الطبيب
+const commissionRate = getDoctorCommissionRate(currentDoc);
+const commissionPercent = Math.round(commissionRate * 100);
+
+const platformFee = totalAmount * commissionRate;
 
   // خصم الإدارة على عمولة المنصة فقط
   const discountRate = Math.min(
@@ -2744,7 +2747,7 @@ const finalMessage = currentDoc ? `
 الحجوزات الغائبة: ${absentCount}
 
 إجمالي الكشوفات المكتملة: ${money(totalAmount)} ج.م
-مستحقات المنصة 20%: ${money(platformFee)} ج.م
+مستحقات المنصة ${commissionPercent}%: ${money(platformFee)} ج.م
 ${discountAmount > 0 ? `خصم الإدارة ${discountRate}%: ${money(discountAmount)} ج.م\n` : ''}
 ✅ صافي المستحق للمنصة: ${money(finalAmount)} ج.م
 
@@ -2830,7 +2833,7 @@ const checkResponse = await fetch(
           invoice_total: Number(finalAmount),
        notes: [
   `عدد الكشوفات المكتملة: ${completedAppointments.length}`,
-  `عمولة المنصة: ${money(platformFee)} جنيه`,
+ `عمولة المنصة (${row.commissionPercent}%): ${money(row.platformFee)} جنيه`,
   ...(discountAmount > 0
     ? [
         `خصم الإدارة: ${discountRate}%`,
@@ -3003,7 +3006,7 @@ const issueBulkInvoices = async () => {
               invoice_total: Number(row.finalAmount),
               notes: [
   `عدد الكشوفات المكتملة: ${row.completed}`,
-  `عمولة المنصة: ${money(row.platformFee)} جنيه`,
+  `عمولة المنصة (${commissionPercent}%): ${money(platformFee)} جنيه`,
   ...(Number(row.discountAmount) > 0
     ? [
         `خصم الإدارة: ${row.discountRate}%`,
@@ -3736,7 +3739,7 @@ const downloadMonthlyReportExcel = () => {
 
     <div>
       <div style={{ color: '#64748b', fontSize: '12px' }}>
-        إجمالي عمولة المنصة 20%
+       إجمالي عمولة المنصة حسب التخصص
       </div>
       <strong>{money(monthlyReportTotals.platformFee)} ج.م</strong>
     </div>
@@ -3948,7 +3951,9 @@ const downloadMonthlyReportExcel = () => {
                 <td style={styles.td}>{row.cancelled}</td>
                 <td style={styles.td}>{money(row.fee)}</td>
                 <td style={styles.td}>{money(row.totalAmount)}</td>
-                <td style={styles.td}>{money(row.platformFee)}</td>
+               <td style={styles.td}>
+  {row.commissionPercent}% — {money(row.platformFee)}
+</td>
                 <td style={styles.td}>
                   {row.discountRate}% — {money(row.discountAmount)}
                 </td>
@@ -4719,7 +4724,7 @@ const downloadMonthlyReportExcel = () => {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                <span>عمولة المنصة (20%)</span>
+                <span>عمولة المنصة ({commissionPercent}%)</span>
                 <b>{money(platformFee)} ج.م</b>
               </div>
 
