@@ -1098,7 +1098,18 @@ function HomePage() {
         if (area !== 'الكل') params.append('area', area);
         navigate(`/search?${params.toString()}`);
     };
+    const handleHomeSearchKeyDown = (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
 
+        handleSearchRedirect(
+            fSpecialty,
+            fCity,
+            fArea,
+            searchTerm
+        );
+    }
+};
 useEffect(() => {
        console.log('✅ HOME CANONICAL EFFECT RUNNING');
     let canonical = document.querySelector('link[rel="canonical"]');
@@ -1343,6 +1354,7 @@ return (
                                 onChange={(e) =>
                                     setFSpecialty(e.target.value)
                                 }
+                                onKeyDown={handleHomeSearchKeyDown}
                                 className="doctor-search-select"
                             >
                                 <option value="الكل">
@@ -1390,6 +1402,7 @@ return (
                                     setFCity(e.target.value);
                                     setFArea("الكل");
                                 }}
+                                onKeyDown={handleHomeSearchKeyDown}
                                 className="doctor-search-select"
                             >
                                 <option value="الكل">
@@ -1441,6 +1454,7 @@ return (
                                 onChange={(e) =>
                                     setFArea(e.target.value)
                                 }
+                                onKeyDown={handleHomeSearchKeyDown}
                                 className="doctor-search-select"
                                 style={{
                                     cursor:
@@ -1490,15 +1504,14 @@ return (
                             </span>
 
                             <input
-                                id="home-doctor-input"
-                                aria-label="أو اكتب اسم الدكتور"
-                                placeholder="اكتب اسم الدكتور"
-                                value={searchTerm}
-                                onChange={(e) =>
-                                    setSearchTerm(e.target.value)
-                                }
-                                className="doctor-search-input"
-                            />
+    id="home-doctor-input"
+    aria-label="أو اكتب اسم الدكتور"
+    placeholder="اكتب اسم الدكتور"
+    value={searchTerm}
+    onChange={(e) => setSearchTerm(e.target.value)}
+    onKeyDown={handleHomeSearchKeyDown}
+    className="doctor-search-input"
+/>
 
                         </div>
 

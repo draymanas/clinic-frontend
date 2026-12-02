@@ -286,6 +286,16 @@ export function SearchPage(props) {
     const [patientData, setPatientData] = useState({ name: '', mobile: '' });
 
     const doctorsListRef = useRef(null);
+    const handleSearchPageKeyDown = (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+
+        doctorsListRef.current?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start'
+        });
+    }
+};
 
     // تحديث قائمة المواعيد المتاحة كل 15 دقيقة فور اختيار اليوم
     useEffect(() => {
@@ -1615,6 +1625,7 @@ return (
             aria-labelledby="specialty-label"
             value={fSpecialty}
             onChange={e => setFSpecialty(e.target.value)}
+            onKeyDown={handleSearchPageKeyDown}
             style={{
                 border: 'none',
                 width: '100%',
@@ -1647,6 +1658,7 @@ return (
                             aria-label="اختر المحافظة"
                             value={fCity}
                             onChange={e => { setFCity(e.target.value); setFArea("الكل"); }} 
+                            onKeyDown={handleSearchPageKeyDown}
                             style={{ border: 'none', width: '100%', fontSize: '16px', fontWeight: 'bold', outline: 'none', cursor: 'pointer', background: 'transparent' }}
                         >
                             <option value="الكل">كل المحافظات</option>
@@ -1676,6 +1688,7 @@ return (
                             disabled={fCity === 'الكل'}
                             value={fArea} 
                             onChange={(e) => setFArea(e.target.value)} 
+                            onKeyDown={handleSearchPageKeyDown}
                             style={{ 
                                 border: 'none', 
                                 width: '100%', 
@@ -1699,21 +1712,22 @@ return (
                     <label htmlFor="doctor-search-input" style={{ fontSize: '20px', color: '#070101', marginRight: '10px' }}>اسم الدكتور</label>
                     <div style={{ display: 'flex', alignItems: 'center' }}>
                         <span aria-hidden="true" style={{ fontSize: '24px', marginLeft: '5px' }}>🔍</span>
-                        <input 
-                            id="doctor-search-input"
-                            name="doctorName"
-                            aria-label="ابحث باسم الدكتور"
-                            placeholder="الدكتور" 
-                            value={searchTerm}
-                            onChange={e => setSearchTerm(e.target.value)}
-                            style={{ 
-                                border: 'none', 
-                                width: '100%', 
-                                outline: 'none', 
-                                fontSize: '20px', 
-                                fontWeight: 'bold' 
-                            }} 
-                        />
+                        <input
+    id="doctor-search-input"
+    name="doctorName"
+    aria-label="ابحث باسم الدكتور"
+    placeholder="الدكتور"
+    value={searchTerm}
+    onChange={e => setSearchTerm(e.target.value)}
+    onKeyDown={handleSearchPageKeyDown}
+    style={{
+        border: 'none',
+        width: '100%',
+        outline: 'none',
+        fontSize: '20px',
+        fontWeight: 'bold'
+    }}
+/>
                     </div>
                 </div>
             </div>
