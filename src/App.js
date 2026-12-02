@@ -2124,6 +2124,50 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
 
 function AccountingPage({ doctors = [], appointments = [], adminToken }) {
 
+  // ==========================================
+  // 🎨 أنماط واجهة الحسابات
+  // ==========================================
+  const styles = {
+    input: {
+      width: '100%',
+      padding: '10px 12px',
+      border: '1px solid #cbd5e1',
+      borderRadius: '9px',
+      background: '#fff',
+      color: '#0f172a',
+      fontSize: '14px',
+      outline: 'none',
+      boxSizing: 'border-box'
+    },
+
+    card: {
+      background: '#fff',
+      border: '1px solid #e2e8f0',
+      borderRadius: '14px',
+      padding: '18px',
+      boxShadow: '0 2px 8px rgba(15,23,42,0.04)'
+    },
+
+    th: {
+      padding: '11px 9px',
+      background: '#eaf2f8',
+      color: '#1e293b',
+      border: '1px solid #dbe3ec',
+      textAlign: 'center',
+      fontWeight: '800',
+      whiteSpace: 'nowrap'
+    },
+
+    td: {
+      padding: '10px 9px',
+      border: '1px solid #e2e8f0',
+      textAlign: 'center',
+      verticalAlign: 'middle',
+      color: '#334155',
+      fontSize: '13px'
+    }
+  };
+
   const today = new Date();
 
   const [selectedDocId, setSelectedDocId] = React.useState('');
@@ -2816,7 +2860,9 @@ const checkResponse = await fetch(
       alert('توجد فاتورة محفوظة لهذا الطبيب عن هذا الشهر بالفعل.');
       return;
     }
-
+// استخدام نسبة العمولة والمبلغ المحسوبين بالفعل للطبيب المحدد
+// 50% للأسنان و20% لباقي التخصصات
+// platformFee هنا هو إجمالي عمولة المنصة قبل خصم الإدارة
     // حفظ الفاتورة
     const response = await fetch(
       'https://clinic-api-ig3d.onrender.com/api/accounting/invoices/issue',
@@ -2833,7 +2879,7 @@ const checkResponse = await fetch(
           invoice_total: Number(finalAmount),
        notes: [
   `عدد الكشوفات المكتملة: ${completedAppointments.length}`,
- `عمولة المنصة (${row.commissionPercent}%): ${money(row.platformFee)} جنيه`,
+ `عمولة المنصة (${commissionPercent}%): ${money(platformFee)} جنيه`,
   ...(discountAmount > 0
     ? [
         `خصم الإدارة: ${discountRate}%`,
@@ -3006,7 +3052,7 @@ const issueBulkInvoices = async () => {
               invoice_total: Number(row.finalAmount),
               notes: [
   `عدد الكشوفات المكتملة: ${row.completed}`,
-  `عمولة المنصة (${commissionPercent}%): ${money(platformFee)} جنيه`,
+  `عمولة المنصة (${row.commissionPercent}%): ${money(row.platformFee)} جنيه`,
   ...(Number(row.discountAmount) > 0
     ? [
         `خصم الإدارة: ${row.discountRate}%`,
@@ -3382,11 +3428,11 @@ const downloadMonthlyReportExcel = () => {
     const isClaimed = !!manualClaimMarks[getManualPaymentKey(row.doctorId)];
 
     return [
-      row.doctorId,
-      row.doctorName,
-      isPaid ? 'تم السداد يدويًا' : 'غير مدفوع',
-      isClaimed ? 'تم المطالبة يدويًا' : 'غير مطالب',
-      row.total,
+  row.doctorId,
+  row.doctorName,
+  isClaimed ? 'تمت المطالبة يدويًا' : 'لم تتم المطالبة',
+  isPaid ? 'تم السداد يدويًا' : 'غير مدفوع',
+  row.total,
       row.completed,
       row.pending,
       row.absent,
@@ -3916,6 +3962,7 @@ const downloadMonthlyReportExcel = () => {
   'عمولة المنصة',
   'الخصم',
   'صافي المستحق',
+  'حالة المطالبة',
   'حالة السداد'
 ].map(label => (
               <th key={label} style={styles.th}>
