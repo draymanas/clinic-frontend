@@ -245,7 +245,7 @@ const homePageStyles = `
     }
 
     .doctor-benefit-card {
-        background: #fff;
+        background: #1bf1e0;
         border-radius: 18px;
         height: 160px;
         min-height: 160px;
