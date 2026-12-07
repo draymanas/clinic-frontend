@@ -5585,23 +5585,42 @@ const loginAdmin = async () => {
     }
   };
 
- const fetchData = async () => {
+
+const fetchData = async () => {
     try {
-        const resDocs = await fetch('https://clinic-api-ig3d.onrender.com/doctors');
-        setDoctors(await resDocs.json());
+        // جلب أحدث قائمة أطباء من السيرفر دون استخدام الكاش
+        const resDocs = await fetch(
+            'https://clinic-api-ig3d.onrender.com/doctors',
+            {
+                cache: 'no-store'
+            }
+        );
+
+        if (!resDocs.ok) {
+            throw new Error('فشل تحميل قائمة الأطباء');
+        }
+
+        const doctorsData = await resDocs.json();
+        setDoctors(doctorsData);
 
         // تحميل الحجوزات فقط داخل الإدارة والحسابات
         const currentPath = window.location.pathname;
 
         if (currentPath === '/admin' || currentPath === '/accounting') {
-           const resApps = await fetch(
-  'https://clinic-api-ig3d.onrender.com/appointments',
-  {
-    headers: {
-      Authorization: `Bearer ${adminToken}`
-    }
-  }
-);
+            const resApps = await fetch(
+                'https://clinic-api-ig3d.onrender.com/appointments',
+                {
+                    cache: 'no-store',
+                    headers: {
+                        Authorization: `Bearer ${adminToken}`
+                    }
+                }
+            );
+
+            if (!resApps.ok) {
+                throw new Error('فشل تحميل الحجوزات');
+            }
+
             setAppointments(await resApps.json());
         }
 
@@ -5609,6 +5628,7 @@ const loginAdmin = async () => {
         console.error("Error fetching data", e);
     }
 };
+
        
 // 🎫 حالة تذكرة الحجز العامة
   const [activeTicket, setActiveTicket] = useState(null);
