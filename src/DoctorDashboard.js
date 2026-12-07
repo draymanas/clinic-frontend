@@ -186,7 +186,13 @@ const fetchDoctorData = async () => {
     }
   };
 
-  useEffect(() => { if (doctorId) fetchDoctorData(); }, [doctorId]);
+  useEffect(() => {
+    if (doctorId) {
+      fetchDoctorData();
+    } else {
+      setLoading(false);
+    }
+  }, [doctorId]);
 
   // دالة تحديث حالة الحجز (حضر / غاب) - كودك القديم
   const updateStatus = async (appId, newStatus) => {
@@ -385,7 +391,13 @@ const handleUpdateProfile = async (e) => {
 };
 
   if (loading) return <div style={{textAlign:'center', padding:'50px'}}>جاري التحميل...</div>;
-
+if (!doctorId) {
+    return (
+      <div style={{ textAlign: 'center', padding: '50px', direction: 'rtl' }}>
+        <h3>⚠️ يرجى تسجيل الدخول كطبيب أولاً لعرض لوحة التحكم</h3>
+      </div>
+    );
+  }
   return (
     <div style={{ padding: '20px', direction: 'rtl', fontFamily: 'Arial, sans-serif' }}>
       

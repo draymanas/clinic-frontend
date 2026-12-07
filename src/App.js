@@ -5695,36 +5695,30 @@ useEffect(() => {
   }).catch((err) => console.log('failed: ', err));
 
 }, []);
-
 useEffect(() => {
     const savedUser = localStorage.getItem('saved_user');
-    const savedId = localStorage.getItem('saved_doctor_id');
 
     if (savedUser) {
-        const user = JSON.parse(savedUser);
-        setCurrentUser(user);
+        try {
+            const user = JSON.parse(savedUser);
+            setCurrentUser(user);
 
-        if (user.role === 'doctor') {
-    if (window.location.pathname !== '/notification') {
-        navigate('/dashboard');
-    }
-} else if (user.role === 'admin') {
-    setIsAdmin(true);
+            if (user.role === 'doctor') {
+                if (window.location.pathname !== '/notification') {
+                    navigate('/dashboard');
+                }
+            } else if (user.role === 'admin') {
+                setIsAdmin(true);
 
-    if (window.location.pathname !== '/notification') {
-        navigate('/admin');
+                if (window.location.pathname !== '/notification') {
+                    navigate('/admin');
+                }
+            }
+        } catch (err) {
+            console.error('خطأ في قراءة بيانات المستخدم المحفوظة:', err);
+            localStorage.removeItem('saved_user');
+        }
     }
-}
-        
-    } else if (savedId) {
-        setCurrentUser({ 
-            role: 'doctor_check', 
-            tempId: savedId || '', 
-            tempMobile: '', 
-            tempPassword: '' 
-        });
-    }
-    
 }, []);
 
 // عندما يضغط المريض على زر تفعيل الإشعارات أو زر تسجيل الدخول:
@@ -6325,65 +6319,65 @@ const handleLogout = async () => {
   </div>
 )}
 
-                {currentUser?.role === 'doctor_check' && (
+               {currentUser?.role === 'doctor_check' && (
     <div style={{ display: 'grid', gap: '10px' }}>
         <input 
-    placeholder="كود الدكتور (ID)" 
-    style={{...inputStyle, backgroundColor: '#fff9e6'}} 
-    value={currentUser.tempId || ''}
-    onChange={(e) => setCurrentUser({...currentUser, tempId: e.target.value})} 
-/>
+            placeholder="كود الدكتور (ID)" 
+            style={{...inputStyle, backgroundColor: '#fff9e6'}} 
+            value={currentUser.tempId || ''}
+            onChange={(e) => setCurrentUser({...currentUser, tempId: e.target.value})} 
+        />
         <input 
             placeholder="رقم الموبايل المسجل" 
             style={inputStyle} 
+            value={currentUser.tempMobile || ''}
             onChange={(e) => setCurrentUser({...currentUser, tempMobile: e.target.value})} 
         />
         <input 
             type="password"
             placeholder="كلمة المرور" 
             style={inputStyle} 
+            value={currentUser.tempPassword || ''}
             onChange={(e) => setCurrentUser({...currentUser, tempPassword: e.target.value})} 
         />
         <button 
-onClick={() => {
+            onClick={async () => {
+                try {
+                    const res = await fetch('https://clinic-api-ig3d.onrender.com/api/doctor/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            id: currentUser?.tempId || '',
+                            mobile: currentUser?.tempMobile || '',
+                            password: currentUser?.tempPassword || ''
+                        })
+                    });
 
-    console.log("قائمة الأطباء داخل App:", doctors.length);
+                    const data = await res.json();
 
-    console.log(
-        "الطبيب المطلوب:",
-        doctors.find(d => String(d.id) === String(currentUser?.tempId))
-    );
+                    if (res.ok && data.success && data.doctor) {
+                        const doctorData = { ...data.doctor, role: 'doctor' };
 
-    const doc = doctors.find(d =>
-        String(d.id) === String(currentUser?.tempId) && 
-        d.mobile === currentUser?.tempMobile && 
-        d.password === currentUser?.tempPassword && 
-        d.is_active
-    );
+                        localStorage.setItem('saved_doctor_id', data.doctor.id); 
+                        localStorage.setItem('saved_user', JSON.stringify(doctorData)); 
 
-    if (doc) {
-    const doctorData = { ...doc, role: 'doctor' };
+                        setCurrentUser(doctorData);
 
-    localStorage.setItem('saved_doctor_id', doc.id); 
-    localStorage.setItem('saved_user', JSON.stringify(doctorData)); 
+                        const savedWebFcmToken = localStorage.getItem('web_fcm_token');
+                        if (savedWebFcmToken) {
+                            saveWebFCMToken(doctorData, savedWebFcmToken);
+                        }
 
-    setCurrentUser(doctorData);
-
-    // 🔔 حفظ Web FCM Token للطبيب
-    const savedWebFcmToken = localStorage.getItem('web_fcm_token');
-
-    if (savedWebFcmToken) {
-        saveWebFCMToken(doctorData, savedWebFcmToken);
-    } else {
-        console.log("⚠️ لا يوجد Web FCM Token محفوظ حاليًا.");
-    }
-
-    navigate('/dashboard');
-    setShowLoginModal(false);
-} else {
-        alert("عذراً، تأكد من (الكود) أو (رقم الموبايل) أو (كلمة المرور)، أو أن الحساب لم يفعل بعد.");
-    }
-}}
+                        navigate('/dashboard');
+                        setShowLoginModal(false);
+                    } else {
+                        alert(data?.message || "عذراً، تأكد من (الكود) أو (رقم الموبايل) أو (كلمة المرور)، أو أن الحساب لم يفعل بعد.");
+                    }
+                } catch (err) {
+                    console.error("خطأ تسجيل دخول الطبيب:", err);
+                    alert("⚠️ تعذر الاتصال بالسيرفر، يرجى المحاولة مرة أخرى.");
+                }
+            }}
             style={{ 
                 background: '#3498db', 
                 color: '#fff', 
@@ -6910,7 +6904,7 @@ onClick={() => {
   path="/symptoms"
   element={<SymptomsPage />}
 />
-// في ملف App.js أضف هذا السطر في مكان الـ Routes
+ 
 {/* رابط الاستشارات الطبية */}
 <Route path="/free-consultations" element={<QandA />} />
 
