@@ -6318,7 +6318,15 @@ const handleLogout = async () => {
         />
         <button 
 onClick={() => {
-    const doc = doctors.find(d => 
+
+    console.log("قائمة الأطباء داخل App:", doctors.length);
+
+    console.log(
+        "الطبيب المطلوب:",
+        doctors.find(d => String(d.id) === String(currentUser?.tempId))
+    );
+
+    const doc = doctors.find(d =>
         String(d.id) === String(currentUser?.tempId) && 
         d.mobile === currentUser?.tempMobile && 
         d.password === currentUser?.tempPassword && 
