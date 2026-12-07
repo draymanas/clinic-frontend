@@ -5588,25 +5588,23 @@ const loginAdmin = async () => {
 
 const fetchData = async () => {
     try {
-        // جلب أحدث قائمة أطباء من السيرفر دون استخدام الكاش
+        // جلب قائمة الأطباء دون استخدام الكاش
         const resDocs = await fetch(
             'https://clinic-api-ig3d.onrender.com/doctors',
             {
                 cache: 'no-store'
             }
         );
-        const resDocs = await fetch(
-    'https://clinic-api-ig3d.onrender.com/doctors'
-);
 
-console.log("حالة طلب الأطباء:", resDocs.status);
+        console.log("حالة طلب الأطباء:", resDocs.status);
 
-const doctorsData = await resDocs.json();
+        const doctorsData = await resDocs.json();
 
-console.log("عدد الأطباء من السيرفر:", doctorsData.length);
-console.log("بيانات أول طبيب:", doctorsData[0]);
+        console.log("عدد الأطباء من السيرفر:", doctorsData.length);
+        console.log("بيانات أول طبيب:", doctorsData[0]);
 
-setDoctors(doctorsData);
+        setDoctors(doctorsData);
+        
 
         if (!resDocs.ok) {
             throw new Error('فشل تحميل قائمة الأطباء');
