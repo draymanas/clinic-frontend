@@ -5586,6 +5586,7 @@ const loginAdmin = async () => {
   };
 
 
+
 const fetchData = async () => {
     try {
         // جلب قائمة الأطباء دون استخدام الكاش
@@ -5598,19 +5599,15 @@ const fetchData = async () => {
 
         console.log("حالة طلب الأطباء:", resDocs.status);
 
-        const doctorsData = await resDocs.json();
-
-        console.log("عدد الأطباء من السيرفر:", doctorsData.length);
-        console.log("بيانات أول طبيب:", doctorsData[0]);
-
-        setDoctors(doctorsData);
-        
-
         if (!resDocs.ok) {
             throw new Error('فشل تحميل قائمة الأطباء');
         }
 
         const doctorsData = await resDocs.json();
+
+        console.log("عدد الأطباء من السيرفر:", doctorsData.length);
+        console.log("بيانات أول طبيب:", doctorsData[0]);
+
         setDoctors(doctorsData);
 
         // تحميل الحجوزات فقط داخل الإدارة والحسابات
@@ -5638,6 +5635,7 @@ const fetchData = async () => {
         console.error("Error fetching data", e);
     }
 };
+
 
        
 // 🎫 حالة تذكرة الحجز العامة
