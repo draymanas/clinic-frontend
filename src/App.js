@@ -185,7 +185,117 @@ const periodsArr = ["مساءً", "صباحاً"];
 
     return (
         <div style={{ maxWidth: '850px', margin: '30px auto', padding: '30px', direction: 'rtl', backgroundColor: '#fff', borderRadius: '20px', boxShadow: '0 5px 15px rgba(0,0,0,0.1)' }}>
-            <h2 style={{ textAlign: 'center', color: '#2c3e50' }}>👨‍⚕️ انضم لشبكة أطبائنا</h2>
+           <div
+                style={{
+                    background: 'linear-gradient(135deg, #0f4c81 0%, #1a73e8 100%)',
+                    borderRadius: '18px',
+                    padding: '28px 22px',
+                    color: '#fff',
+                    marginBottom: '26px',
+                    boxShadow: '0 8px 24px rgba(26, 115, 232, 0.18)',
+                    textAlign: 'center'
+                }}
+            >
+                <div
+                    style={{
+                        display: 'inline-block',
+                        backgroundColor: '#27ae60',
+                        color: '#fff',
+                        padding: '6px 16px',
+                        borderRadius: '50px',
+                        fontSize: '13px',
+                        fontWeight: 'bold',
+                        marginBottom: '12px'
+                    }}
+                >
+                    ✨ اشترك مجانًا
+                </div>
+
+                <h2
+                    style={{
+                        margin: '0 0 10px 0',
+                        fontSize: '26px',
+                        fontWeight: 'bold',
+                        color: '#fff'
+                    }}
+                >
+                    أهلاً بيك في DoctorEg
+                </h2>
+
+                <p
+                    style={{
+                        margin: '0 auto 22px auto',
+                        maxWidth: '620px',
+                        fontSize: '15px',
+                        lineHeight: '1.8',
+                        color: '#eaf4ff'
+                    }}
+                >
+                    ابدأ في إنشاء صفحتك الطبية، وعزز ظهور عيادتك على الإنترنت، واستقبل حجوزات مرضاك بسهولة.
+                </p>
+
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                        gap: '12px',
+                        marginBottom: '20px'
+                    }}
+                >
+                    <div
+                        style={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                            border: '1px solid rgba(255, 255, 255, 0.25)',
+                            borderRadius: '12px',
+                            padding: '14px 12px',
+                            fontWeight: 'bold',
+                            fontSize: '14px'
+                        }}
+                    >
+                        🩺 صفحة طبية خاصة بك
+                    </div>
+
+                    <div
+                        style={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                            border: '1px solid rgba(255, 255, 255, 0.25)',
+                            borderRadius: '12px',
+                            padding: '14px 12px',
+                            fontWeight: 'bold',
+                            fontSize: '14px'
+                        }}
+                    >
+                        📅 تنظيم وحجز المواعيد
+                    </div>
+
+                    <div
+                        style={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                            border: '1px solid rgba(255, 255, 255, 0.25)',
+                            borderRadius: '12px',
+                            padding: '14px 12px',
+                            fontWeight: 'bold',
+                            fontSize: '14px'
+                        }}
+                    >
+                        📢 فرص ترويجية وتسويقية
+                    </div>
+                </div>
+
+                <div
+                    style={{
+                        display: 'inline-block',
+                        backgroundColor: '#fff',
+                        color: '#0f4c81',
+                        padding: '8px 20px',
+                        borderRadius: '10px',
+                        fontWeight: 'bold',
+                        fontSize: '14px'
+                    }}
+                >
+                    👇 التسجيل مجاني.. ابدأ الآن
+                </div>
+            </div>
             <div style={{ display: 'grid', gap: '15px' }}>
                 <input placeholder="الاسم الكامل" onChange={e => setNewDoc({...newDoc, name: e.target.value})} style={inputStyle} />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
