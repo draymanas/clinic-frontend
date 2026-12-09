@@ -464,7 +464,14 @@ if (!doctorId) {
                   <tr key={app.id} style={{ borderBottom: '1px solid #eee' }}>
                     <td style={paddingStyle}>{app.patient_name}</td>
                     <td style={paddingStyle}>{app.mobile}</td>
-                    <td style={paddingStyle}>{app.booking_date ? new Date(app.booking_date).toLocaleDateString('ar-EG') : 'غير محدد'}</td>
+                   <td style={paddingStyle}>
+                      {app.booking_date ? new Date(app.booking_date).toLocaleDateString('ar-EG') : 'غير محدد'}
+                      {app.appointment_time ? (
+                        <div style={{ fontSize: '12px', color: '#1a73e8', fontWeight: 'bold', marginTop: '4px' }}>
+                          ⏰ {app.appointment_time}
+                        </div>
+                      ) : null}
+                    </td>
                     <td style={paddingStyle}>{app.price} ج.م</td>
                     <td style={paddingStyle}>
                       {app.status === 'pending' ? (

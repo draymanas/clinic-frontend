@@ -1137,6 +1137,11 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
                         {app.booking_date || app.appointment_date
                           ? new Date(app.booking_date || app.appointment_date).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })
                           : "غير محدد"}
+                        {app.appointment_time ? (
+                          <div style={{ fontSize: '12px', color: '#0369a1', marginTop: '4px' }}>
+                            ⏰ {app.appointment_time}
+                          </div>
+                        ) : null}
                       </td>
                       <td style={{ padding: '14px 18px' }}>
                         <span style={{
@@ -6713,6 +6718,11 @@ const handleLogout = async () => {
                             {app.booking_date || app.appointment_date 
                               ? new Date(app.booking_date || app.appointment_date).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })
                               : 'غير محدد'}
+                            {app.appointment_time ? (
+                              <div style={{ fontSize: '12px', color: '#2563eb', fontWeight: 'bold', marginTop: '3px' }}>
+                                ⏰ {app.appointment_time}
+                              </div>
+                            ) : null}
                           </td>
                           <td style={{ padding: '12px 14px', color: '#0369a1', fontWeight: 'bold' }}>
                             {app.price ? `${app.price} ج.م` : 'غير محدد'}
