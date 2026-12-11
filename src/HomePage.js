@@ -1174,13 +1174,14 @@ return (
   }}
 >
   دكتور EG
-  <span style={{
-    fontSize: '30px',
-    whiteSpace: 'nowrap',
-    letterSpacing: '0'
-  }}>
-    | DOCTOR EG
-  </span>
+ <span style={{
+  fontSize: '30px',
+  fontWeight: '900',
+  whiteSpace: 'nowrap',
+  letterSpacing: '0'
+}}>
+  | DOCTOR EG
+</span>
 </h1>
 
     <p className="doctor-subtitle">
