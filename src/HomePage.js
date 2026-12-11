@@ -1160,14 +1160,28 @@ return (
            <header className="doctor-header">
 
     <h1
-        className="doctor-logo-title"
-        style={{
-            fontSize: '44px',
-            fontWeight: '900'
-        }}
-    >
-       EG دكتور <span style={{ fontSize: '30px' }}>| DOCTOR EG</span>
-    </h1>
+  className="doctor-logo-title"
+  style={{
+    fontSize: '44px',
+    fontWeight: '900',
+    whiteSpace: 'nowrap',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '5px',
+    width: '100%',
+    letterSpacing: '-1px'
+  }}
+>
+  دكتور EG
+  <span style={{
+    fontSize: '30px',
+    whiteSpace: 'nowrap',
+    letterSpacing: '0'
+  }}>
+    | DOCTOR EG
+  </span>
+</h1>
 
     <p className="doctor-subtitle">
         احجز طبيبك الآن بكل سهولة
