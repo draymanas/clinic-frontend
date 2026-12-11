@@ -1162,20 +1162,14 @@ return (
     <h1
         className="doctor-logo-title"
         style={{
-            fontSize: '36px',
-            fontWeight: '800'
+            fontSize: '44px',
+            fontWeight: '900'
         }}
     >
-        دكتور <span>| DOCTOR EG</span>
+       EG دكتور <span style={{ fontSize: '30px' }}>| DOCTOR EG</span>
     </h1>
 
-    <p
-        className="doctor-subtitle"
-        style={{
-            fontSize: '17px',
-            fontWeight: '600'
-        }}
-    >
+    <p className="doctor-subtitle">
         احجز طبيبك الآن بكل سهولة
     </p>
 
