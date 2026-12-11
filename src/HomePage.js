@@ -1184,9 +1184,19 @@ return (
 </span>
 </h1>
 
-    <p className="doctor-subtitle">
-        احجز طبيبك الآن بكل سهولة
-    </p>
+    <p
+  className="doctor-subtitle"
+  style={{
+    color: '#000000',
+    fontSize: '19px',
+    fontWeight: '800',
+    opacity: 1,
+    lineHeight: '1.7',
+    textShadow: '0 0 0.3px #000000'
+  }}
+>
+  احجز طبيبك الآن بكل سهولة
+</p>
 
 </header>
 
@@ -1216,7 +1226,7 @@ return (
                 <div className="doctor-hero-content">
 
                     <div className="doctor-hero-badge">
-                        🩺 منصة دكتور لحجز الأطباء
+                        🩺   دكتور EG لحجز الأطباء
                     </div>
 
                     <h2 className="doctor-hero-title">
@@ -1224,8 +1234,8 @@ return (
                     </h2>
 
                     <p className="doctor-hero-description">
-                        ابحث عن الطبيب المناسب لك حسب التخصص والمحافظة والمنطقة،
-                        واختار الموعد الذي يناسبك.
+                        ابحث عن الطبيب المناسب لك حسب التخصص والمحافظة والمنطقة，
+                        واختار الموعد اللي يناسبك.
                     </p>
 
                     <button
@@ -1587,8 +1597,8 @@ return (
                         </h2>
 
                         <p className="doctor-symptoms-description">
-                            اكتب الأعراض التي تشعر بها،
-                            وساعدك في الوصول إلى التخصص المناسب
+                            اكتب الأعراض التي تشعر بها，
+                            وهنساعدك في الوصول إلى التخصص المناسب
                             والطبيب المناسب.
                         </p>
 
