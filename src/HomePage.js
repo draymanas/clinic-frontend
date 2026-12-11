@@ -1157,17 +1157,29 @@ return (
             {/* ==============================
                 HEADER
             ============================== */}
-            <header className="doctor-header">
+           <header className="doctor-header">
 
-                <h1 className="doctor-logo-title">
-                    دكتور <span>| DOCTOR</span>
-                </h1>
+    <h1
+        className="doctor-logo-title"
+        style={{
+            fontSize: '36px',
+            fontWeight: '800'
+        }}
+    >
+        دكتور <span>| DOCTOR EG</span>
+    </h1>
 
-                <p className="doctor-subtitle">
-                    احجز طبيبك الآن بكل سهولة
-                </p>
+    <p
+        className="doctor-subtitle"
+        style={{
+            fontSize: '17px',
+            fontWeight: '600'
+        }}
+    >
+        احجز طبيبك الآن بكل سهولة
+    </p>
 
-            </header>
+</header>
 
 
          {/* ==============================
