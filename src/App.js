@@ -6266,8 +6266,17 @@ const handleLogout = async () => {
     minWidth: 0
   }}
 >
-        {currentUser?.role !== 'doctor' && (
-  <button onClick={() => navigate('/')} style={{...navBtnStyle, }}>🏠 الرئيسيةbackgroundColor: window.location.pathname === '/' ? '#1d4ed8' : 'transparent'</button>
+       {currentUser?.role !== 'doctor' && (
+  <button
+    onClick={() => navigate('/')}
+    style={{
+      ...navBtnStyle,
+      backgroundColor: '#1d4ed8',
+      color: '#ffffff'
+    }}
+  >
+    🏠 الرئيسية
+  </button>
 )}
 
   {/* 🩺 زر الاستشارات الطبية (احكي لنا عن أعراضك) */}
@@ -6307,10 +6316,14 @@ const handleLogout = async () => {
   </button>
 )}
 
- {(currentUser?.role !== 'admin' && currentUser?.role !== 'patient') && (
-  <button 
-    onClick={() => navigate('/join')} 
-    style={{...navBtnStyle, backgroundColor: activePage === 'join' ? '#3498db' : 'transparent'}}
+{(currentUser?.role !== 'admin' && currentUser?.role !== 'patient') && (
+  <button
+    onClick={() => navigate('/join')}
+    style={{
+      ...navBtnStyle,
+      backgroundColor: '#059669',
+      color: '#ffffff'
+    }}
   >
     👨‍⚕️ انضمام طبيب
   </button>
