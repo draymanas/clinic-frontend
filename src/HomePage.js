@@ -1253,10 +1253,20 @@ return (
         كل يوم معلومة
     </h3>
 
-    <p className="doctor-benefit-text">
-        اكتشف مقالات طبية ومعلومات صحية مفيدة
-        في مختلف التخصصات الطبية.
-    </p>
+   <p
+  className="doctor-benefit-text"
+  style={{
+    color: '#1e293b',
+    fontSize: '17px',
+    fontWeight: '700',
+    lineHeight: '1.9',
+    opacity: 1,
+    letterSpacing: '0.2px'
+  }}
+>
+  اكتشف مقالات طبية ومعلومات صحية مفيدة
+  في مختلف التخصصات الطبية.
+</p>
 </Link>
 
 
