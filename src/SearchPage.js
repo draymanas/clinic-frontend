@@ -527,102 +527,7 @@ const localClinicAddresses = [
     };
 
     
-    // 🌟 تحديث عنوان الصفحة ووسوم الـ SEO ديناميكياً لجوجل
  
-// 🌟 تحديث عنوان الصفحة ووسوم SEO ديناميكياً
-useEffect(() => {
-    let pageTitle = 'دليل الأطباء في مصر | منصة دكتور للحجز المباشر';
-    let pageDesc =
-        'ابحث عن الأطباء في مختلف التخصصات والمحافظات في مصر. تعرف على بيانات العيادات وأسعار الكشف ومواعيد الحجز عبر منصة دكتور.';
-
-    if (
-        fSpecialty !== 'الكل' &&
-        fCity !== 'الكل' &&
-        fArea !== 'الكل'
-    ) {
-        pageTitle =
-            `دكتور ${fSpecialty} في ${fArea}، ${fCity} | منصة دكتور`;
-
-        pageDesc =
-            `ابحث عن دكتور ${fSpecialty} في ${fArea} بمحافظة ${fCity}. تصفح الأطباء المسجلين، وتعرف على عناوين العيادات وأسعار الكشف ومواعيد الحجز المتاحة.`;
-
-    } else if (
-        fSpecialty !== 'الكل' &&
-        fCity !== 'الكل'
-    ) {
-        pageTitle =
-            `أطباء ${fSpecialty} في ${fCity} | حجز دكتور`;
-
-        pageDesc =
-            `دليل أطباء ${fSpecialty} في ${fCity}. قارن بين بيانات الأطباء وعناوين العيادات وأسعار الكشف، واختر الطبيب المناسب واحجز موعدك مباشرة.`;
-
-    } else if (fSpecialty !== 'الكل') {
-        pageTitle =
-            `أفضل أطباء ${fSpecialty} في مصر | دليل وحجز`;
-
-        pageDesc =
-            `ابحث عن دكتور ${fSpecialty} في مصر من خلال دليل الأطباء على منصة دكتور. تعرف على بيانات الأطباء والعيادات وأسعار الكشف ومواعيد الحجز.`;
-
-    } else if (fCity !== 'الكل') {
-        pageTitle =
-            `أطباء وعيادات ${fCity} | دليل الأطباء والحجز`;
-
-        pageDesc =
-            `تصفح دليل الأطباء في ${fCity} بمختلف التخصصات الطبية. تعرف على بيانات العيادات وأسعار الكشف ومواعيد الحجز المتاحة.`;
-    }
-
-    document.title = pageTitle;
-
-    let metaDesc = document.querySelector(
-        'meta[name="description"]'
-    );
-
-    if (!metaDesc) {
-        metaDesc = document.createElement('meta');
-        metaDesc.setAttribute('name', 'description');
-        document.head.appendChild(metaDesc);
-    }
-
-    metaDesc.setAttribute('content', pageDesc);
-
-}, [fSpecialty, fCity, fArea]);
-
-// ==================================================
-// Canonical URL لصفحات دليل الأطباء
-// ==================================================
-useEffect(() => {
-    let canonicalPath = '/search';
-
-    if (fSpecialty !== 'الكل') {
-        canonicalPath =
-            `/doctors/${encodeURIComponent(slugifyArabic(fSpecialty))}`;
-
-        if (fCity !== 'الكل') {
-            canonicalPath +=
-                `/${encodeURIComponent(slugifyArabic(fCity))}`;
-
-            if (fArea !== 'الكل') {
-                canonicalPath +=
-                    `/${encodeURIComponent(slugifyArabic(fArea))}`;
-            }
-        }
-    }
-
-    const canonicalUrl =
-        `https://www.doctoreg.online${canonicalPath}`;
-
-    let canonical =
-        document.querySelector('link[rel="canonical"]');
-
-    if (!canonical) {
-        canonical = document.createElement('link');
-        canonical.setAttribute('rel', 'canonical');
-        document.head.appendChild(canonical);
-    }
-
-    canonical.setAttribute('href', canonicalUrl);
-
-}, [fSpecialty, fCity, fArea]);
 
 // ==================================================
 // Breadcrumb Schema - Structured Data for Google
@@ -1218,85 +1123,80 @@ const seoDoctors = activeList
         (fCity === 'الكل' || d.city === fCity) &&
         (fArea === 'الكل' || d.area === fArea)
     )
-    .sort((a, b) => {
+   .sort((a, b) => {
         const orderA = a.sort_order ?? 999;
         const orderB = b.sort_order ?? 999;
 
         if (orderA !== orderB) return orderA - orderB;
 
-        return (b.featured ? 1 : 0) -
-               (a.featured ? 1 : 0);
+        const featDiff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
+        if (featDiff !== 0) return featDiff;
+
+        return (Number(b.rating) || 0) - (Number(a.rating) || 0);
     });
 
 // ==========================================
-// ItemList Schema
+// حساب العدد وأقل سعر كشف وتوحيد نصوص SEO مع السيرفر
 // ==========================================
+
+const docCount = seoDoctors.length;
+const doctorFees = seoDoctors
+    .map(d => Number(d.fee))
+    .filter(f => Number.isFinite(f) && f > 0);
+const minFee = doctorFees.length > 0 ? Math.min(...doctorFees) : null;
+const minFeePhrase = minFee ? ` (الكشف يبدأ من ${minFee} ج.م)` : '';
 
 const hasSeoFilter =
     fSpecialty !== 'الكل' ||
     fCity !== 'الكل' ||
     fArea !== 'الكل';
 
-const doctorListSchema =
-    hasSeoFilter && seoDoctors.length > 0
-        ? {
-            "@context": "https://schema.org",
-            "@type": "ItemList",
-
-            "name": [
-                'أطباء',
-                fSpecialty !== 'الكل' ? fSpecialty : '',
-                fCity !== 'الكل' ? `في ${fCity}` : '',
-                fArea !== 'الكل' ? `بمنطقة ${fArea}` : ''
-            ].filter(Boolean).join(' '),
-
-            "numberOfItems": seoDoctors.length,
-
-            "itemListElement": seoDoctors.map((doc, index) => ({
-                "@type": "ListItem",
-                "position": index + 1,
-
-                "item": {
-                    "@type": "Thing",
-                    "name": doc.name,
-                    "url": `https://www.doctoreg.online${getDoctorUrl(doc)}`
-                }
-            }))
-        }
-        : null;
-
-
-const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: breadcrumbItems
-};
-
-// ==========================================
-// SEO Metadata - Title / Description / Canonical
-// ==========================================
+const seoH1Title =
+    fSpecialty !== 'الكل' && fCity !== 'الكل' && fArea !== 'الكل'
+        ? (docCount > 0
+            ? `أفضل ${docCount} دكتور ${fSpecialty} في ${fArea}، ${fCity}`
+            : `دكتور ${fSpecialty} في ${fArea}، ${fCity}`)
+        : fSpecialty !== 'الكل' && fCity !== 'الكل'
+            ? (docCount > 0
+                ? `أفضل ${docCount} دكتور ${fSpecialty} في ${fCity}`
+                : `أفضل أطباء ${fSpecialty} في ${fCity}`)
+            : fSpecialty !== 'الكل'
+                ? (docCount > 0
+                    ? `أفضل ${docCount} دكتور ${fSpecialty} في مصر`
+                    : `أفضل أطباء ${fSpecialty} في مصر`)
+                : fCity !== 'الكل'
+                    ? (docCount > 0
+                        ? `أفضل ${docCount} أطباء وعيادات ${fCity}`
+                        : `أطباء وعيادات ${fCity}`)
+                    : 'دليل أطباء وعيادات مصر';
 
 const seoTitle =
     fSpecialty !== 'الكل' && fCity !== 'الكل' && fArea !== 'الكل'
-        ? `دكتور ${fSpecialty} في ${fArea}، ${fCity} | منصة دكتور`
+        ? `${seoH1Title} - احجز أونلاين | منصة دكتور`
         : fSpecialty !== 'الكل' && fCity !== 'الكل'
-            ? `أطباء ${fSpecialty} في ${fCity} | حجز دكتور`
+            ? `${seoH1Title} - احجز أونلاين | منصة دكتور`
             : fSpecialty !== 'الكل'
-                ? `أفضل أطباء ${fSpecialty} في مصر | دليل وحجز`
+                ? `${seoH1Title} - دليل وحجز أونلاين | منصة دكتور`
                 : fCity !== 'الكل'
-                    ? `أطباء وعيادات ${fCity} | منصة دكتور`
-                    : 'دليل الأطباء في مصر | منصة دكتور';
+                    ? `${seoH1Title} - احجز أونلاين | منصة دكتور`
+                    : 'دليل الأطباء في مصر - احجز أونلاين | منصة دكتور';
 
 const seoDescription =
     fSpecialty !== 'الكل' && fCity !== 'الكل' && fArea !== 'الكل'
-        ? `ابحث عن دكتور ${fSpecialty} في ${fArea} بمحافظة ${fCity}. تصفح بيانات الأطباء وعناوين العيادات وأسعار الكشف ومواعيد الحجز.`
+        ? (docCount > 0
+            ? `احجز الآن مع أفضل ${docCount} دكتور ${fSpecialty} في ${fArea} (${fCity})${minFeePhrase}. قارن عناوين العيادات وتقييمات المرضى والمواعيد المتاحة واحجز مجاناً عبر منصة دكتور.`
+            : `ابحث واحجز مع دكتور ${fSpecialty} في ${fArea} (${fCity})${minFeePhrase}. قارن عناوين العيادات وتقييمات المرضى والمواعيد المتاحة واحجز مجاناً عبر منصة دكتور.`)
         : fSpecialty !== 'الكل' && fCity !== 'الكل'
-            ? `دليل أطباء ${fSpecialty} في ${fCity}. تعرف على بيانات الأطباء والعيادات وأسعار الكشف ومواعيد الحجز المتاحة.`
+            ? (docCount > 0
+                ? `دليل أفضل ${docCount} دكتور ${fSpecialty} في ${fCity}${minFeePhrase}. اطلع على بيانات العيادات وأسعار الكشف والتقييمات واحجز موعدك أونلاين مجاناً عبر منصة دكتور.`
+                : `دليل أطباء ${fSpecialty} في ${fCity}${minFeePhrase}. اطلع على بيانات العيادات وأسعار الكشف والتقييمات واحجز موعدك أونلاين مجاناً عبر منصة دكتور.`)
             : fSpecialty !== 'الكل'
-                ? `ابحث عن دكتور ${fSpecialty} في مصر. تعرف على بيانات الأطباء والعيادات وأسعار الكشف ومواعيد الحجز عبر منصة دكتور.`
+                ? (docCount > 0
+                    ? `ابحث واحجز مع أفضل ${docCount} دكتور ${fSpecialty} في مصر${minFeePhrase}. تصفح العيادات في القاهرة والجيزة والإسكندرية وجميع المحافظات واحجز فوراً عبر منصة دكتور.`
+                    : `ابحث واحجز مع أفضل أطباء ${fSpecialty} في مصر${minFeePhrase}. تصفح العيادات في القاهرة والجيزة والإسكندرية وجميع المحافظات واحجز فوراً عبر منصة دكتور.`)
                 : fCity !== 'الكل'
-                    ? `تصفح دليل الأطباء في ${fCity} بمختلف التخصصات، وتعرف على بيانات العيادات وأسعار الكشف ومواعيد الحجز.`
-                    : 'ابحث عن الأطباء في مختلف التخصصات والمحافظات في مصر، وتعرف على بيانات العيادات وأسعار الكشف ومواعيد الحجز.';
+                    ? `تصفح دليل الأطباء في ${fCity} بمختلف التخصصات الطبية${minFeePhrase}. تعرف على بيانات العيادات وأسعار الكشف والتقييمات واحجز موعدك أونلاين مجاناً عبر منصة دكتور.`
+                    : 'ابحث عن أفضل الأطباء في مختلف التخصصات والمحافظات في مصر، قارن أسعار الكشف وتقييمات المرضى واحجز موعدك أونلاين مجاناً عبر منصة دكتور.';
 
 let seoCanonicalPath = '/search';
 
@@ -1318,32 +1218,172 @@ if (fSpecialty !== 'الكل') {
 const seoCanonicalUrl =
     `https://www.doctoreg.online${seoCanonicalPath}`;
 
+// ==========================================
+// ItemList Schema (Physician - Top 20)
+// ==========================================
+
+const doctorListSchema =
+    hasSeoFilter && seoDoctors.length > 0
+        ? {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            "name": seoH1Title,
+            "numberOfItems": seoDoctors.length,
+            "itemListElement": seoDoctors.slice(0, 20).map((doc, index) => {
+                const rawImg = doc.image_url?.trim();
+                const safeImg = rawImg && !/supabase\.co/i.test(rawImg)
+                    ? rawImg
+                    : 'https://www.doctoreg.online/doctor-avatar.webp';
+
+                const physicianObj = {
+                    "@type": "Physician",
+                    "name": `دكتور ${doc.name}`,
+                    "url": `https://www.doctoreg.online${getDoctorUrl(doc)}`,
+                    "medicalSpecialty": doc.specialty || (fSpecialty !== 'الكل' ? fSpecialty : 'الطب البشري'),
+                    "image": safeImg,
+                    "address": {
+                        "@type": "PostalAddress",
+                        "streetAddress": doc.address || doc.area || doc.city || 'مصر',
+                        "addressLocality": doc.area || doc.city || '',
+                        "addressRegion": doc.city || '',
+                        "addressCountry": "EG"
+                    }
+                };
+
+                if (Number(doc.fee) > 0) {
+                    physicianObj.priceRange = `${doc.fee} EGP`;
+                }
+
+                if (Number(doc.rating_count) > 0 && Number(doc.rating) > 0) {
+                    physicianObj.aggregateRating = {
+                        "@type": "AggregateRating",
+                        "ratingValue": Number(Number(doc.rating).toFixed(1)),
+                        "reviewCount": Number(doc.rating_count),
+                        "bestRating": 5,
+                        "worstRating": 1
+                    };
+                }
+
+                return {
+                    "@type": "ListItem",
+                    "position": index + 1,
+                    "item": physicianObj
+                };
+            })
+        }
+        : null;
+
+const breadcrumbSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: breadcrumbItems
+};
+
+// ==========================================
+// FAQPage Schema + عناصر الأسئلة الشائعة الموحدة
+// ==========================================
+
+const faqLocationLabel =
+    fArea !== 'الكل' && fCity !== 'الكل'
+        ? ` في ${fArea} (${fCity})`
+        : fCity !== 'الكل'
+            ? ` في ${fCity}`
+            : ' في مصر';
+
+const faqItems = fSpecialty !== 'الكل'
+    ? [
+        {
+            question: `كم سعر الكشف عند دكتور ${fSpecialty}${faqLocationLabel}؟`,
+            answer: minFee
+                ? `يبدأ سعر الكشف عند أطباء ${fSpecialty}${faqLocationLabel} من ${minFee} ج.م، ويمكنك مقارنة سعر الكشف ومواعيد كل طبيب داخل هذه الصفحة قبل الحجز مجاناً عبر منصة دكتور.`
+                : `يمكنك مراجعة سعر الكشف المسجل في بطاقة كل طبيب أو ملفه الشخصي للتأكد من التكلفة الدقيقة قبل إتمام الحجز عبر منصة دكتور.`
+        },
+        {
+            question: `كيف أجد أفضل دكتور ${fSpecialty}${faqLocationLabel}؟`,
+            answer: docCount > 0
+                ? `تضم هذه الصفحة ${docCount} طبيب في تخصص ${fSpecialty}${faqLocationLabel}. يمكنك تصفح القائمة ومراجعة التقييمات وعنوان العيادة ومواعيد الكشف ثم الحجز أونلاين فوراً.`
+                : `يمكنك تصفح قائمة أطباء ${fSpecialty}${faqLocationLabel} ومراجعة بيانات العيادات والتقييمات والمواعيد المتاحة واختيار الطبيب المناسب.`
+        },
+        {
+            question: `هل الحجز مع دكتور ${fSpecialty} عبر منصة دكتور مجاني ومباشر؟`,
+            answer: `نعم، الحجز عبر منصة دكتور مجاني بالكامل بدون أي رسوم إضافية؛ اختر الطبيب واليوم والساعة المناسبة ليصلك تأكيد الموعد وعنوان العيادة فوراً.`
+        },
+        {
+            question: `ما الذي يجب مراجعته قبل اختيار دكتور ${fSpecialty}؟`,
+            answer: `راجع خبرة الطبيب ومؤهلاته العلمية وتقييمات المرضى السابقين وموقع العيادة وسعر الكشف والمواعيد المتاحة لاختيار الأنسب لحالتك.`
+        }
+    ]
+    : [];
+
+const faqSchema = faqItems.length > 0
+    ? {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": faqItems.map(item => ({
+            "@type": "Question",
+            "name": item.question,
+            "acceptedAnswer": {
+                "@type": "Answer",
+                "text": item.answer
+            }
+        }))
+    }
+    : null;
+
+useEffect(() => {
+    if (activeList.length === 0 && fSpecialty !== 'الكل') return;
+
+    document.title = seoTitle;
+
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+        metaDesc = document.createElement('meta');
+        metaDesc.setAttribute('name', 'description');
+        document.head.appendChild(metaDesc);
+    }
+    metaDesc.setAttribute('content', seoDescription);
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+        canonical = document.createElement('link');
+        canonical.setAttribute('rel', 'canonical');
+        document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', seoCanonicalUrl);
+}, [seoTitle, seoDescription, seoCanonicalUrl, activeList.length, fSpecialty]);
+
 return (
         <main role="main" style={{ backgroundColor: '#f0f4f8', minHeight: '100vh', direction: 'rtl', padding: '20px' }}>
-            
 
 <Helmet>
     <title>{seoTitle}</title>
+    <meta name="description" content={seoDescription} />
+    <link rel="canonical" href={seoCanonicalUrl} />
 
-    <meta
-        name="description"
-        content={seoDescription}
-    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={seoTitle} />
+    <meta property="og:description" content={seoDescription} />
+    <meta property="og:url" content={seoCanonicalUrl} />
 
-    <link
-        rel="canonical"
-        href={seoCanonicalUrl}
-    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={seoTitle} />
+    <meta name="twitter:description" content={seoDescription} />
 
     <script type="application/ld+json">
         {JSON.stringify(breadcrumbSchema)}
     </script>
-    {/* Doctors List Schema */}
-{doctorListSchema && (
-    <script type="application/ld+json">
-        {JSON.stringify(doctorListSchema)}
-    </script>
-)}
+
+    {doctorListSchema && (
+        <script type="application/ld+json">
+            {JSON.stringify(doctorListSchema)}
+        </script>
+    )}
+
+    {faqSchema && (
+        <script type="application/ld+json">
+            {JSON.stringify(faqSchema)}
+        </script>
+    )}
 </Helmet>
 
 
@@ -1441,15 +1481,7 @@ return (
     color: '#0f172a',
     margin: 0
 }}>
-    {fSpecialty !== 'الكل'
-        ? fArea !== 'الكل'
-            ? `دكتور ${fSpecialty} في ${fArea}، ${fCity}`
-            : fCity !== 'الكل'
-                ? `أفضل أطباء ${fSpecialty} في ${fCity}`
-                : `أفضل أطباء ${fSpecialty} في مصر`
-        : fCity !== 'الكل'
-            ? `أطباء وعيادات ${fCity}`
-            : 'دليل أطباء وعيادات مصر'}
+    {seoH1Title}
 </h1>
 
                     <span style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '4px 12px', borderRadius: '12px', fontSize: '13px', fontWeight: '700' }}>
@@ -2800,104 +2832,33 @@ color: 'inherit',
             {fCity !== 'الكل' ? ` في ${fCity}` : ' في مصر'}
             {fArea !== 'الكل' ? ` - ${fArea}` : ''}
         </h3>
-
-        <div style={{
+<div style={{
             display: 'grid',
             gap: '10px'
         }}>
+            {faqItems.map((item, idx) => (
+                <details
+                    key={idx}
+                    style={{
+                        padding: '12px 14px',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        background: '#f8fafc'
+                    }}
+                >
+                    <summary style={{
+                        cursor: 'pointer',
+                        fontWeight: '700',
+                        color: '#0f172a'
+                    }}>
+                        {item.question}
+                    </summary>
 
-            <details style={{
-                padding: '12px 14px',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                background: '#f8fafc'
-            }}>
-                <summary style={{
-                    cursor: 'pointer',
-                    fontWeight: '700',
-                    color: '#0f172a'
-                }}>
-                    كيف أجد دكتور {fSpecialty} في
-                    {fArea !== 'الكل'
-                        ? ` ${fArea}`
-                        : fCity !== 'الكل'
-                            ? ` ${fCity}`
-                            : ' مصر'}؟
-                </summary>
-
-                <p style={{ margin: '10px 0 0' }}>
-                    يمكنك تصفح قائمة الأطباء في هذه الصفحة،
-                    ومراجعة بيانات كل طبيب وموقع العيادة
-                    ومواعيد الحجز، ثم فتح الملف الشخصي
-                    للطبيب المناسب لمعرفة التفاصيل.
-                </p>
-            </details>
-
-            <details style={{
-                padding: '12px 14px',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                background: '#f8fafc'
-            }}>
-                <summary style={{
-                    cursor: 'pointer',
-                    fontWeight: '700',
-                    color: '#0f172a'
-                }}>
-                    كيف أعرف سعر الكشف عند دكتور {fSpecialty}؟
-                </summary>
-
-                <p style={{ margin: '10px 0 0' }}>
-                    يمكنك مراجعة سعر الكشف المسجل في بطاقة
-                    الطبيب أو ملفه الشخصي، والتأكد من السعر
-                    قبل إتمام الحجز.
-                </p>
-            </details>
-
-            <details style={{
-                padding: '12px 14px',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                background: '#f8fafc'
-            }}>
-                <summary style={{
-                    cursor: 'pointer',
-                    fontWeight: '700',
-                    color: '#0f172a'
-                }}>
-                    هل يمكن حجز موعد مع الطبيب من خلال منصة دكتور؟
-                </summary>
-
-                <p style={{ margin: '10px 0 0' }}>
-                    يمكنك فتح صفحة الطبيب والاطلاع على
-                    المواعيد المتاحة، ثم اختيار الموعد المناسب
-                    وإدخال بيانات الحجز وفقًا للخيارات
-                    المتوفرة في صفحة الطبيب.
-                </p>
-            </details>
-
-            <details style={{
-                padding: '12px 14px',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                background: '#f8fafc'
-            }}>
-                <summary style={{
-                    cursor: 'pointer',
-                    fontWeight: '700',
-                    color: '#0f172a'
-                }}>
-                    ما الذي يجب مراجعته قبل اختيار دكتور {fSpecialty}؟
-                </summary>
-
-                <p style={{ margin: '10px 0 0' }}>
-                    راجع خبرة الطبيب ومؤهلاته ومجال تخصصه،
-                    وموقع العيادة وسعر الكشف والمواعيد،
-                    واختر الطبيب الذي تتناسب خبرته مع
-                    طبيعة الحالة التي تحتاج إلى تقييمها.
-                </p>
-            </details>
-
+                    <p style={{ margin: '10px 0 0' }}>
+                        {item.answer}
+                    </p>
+                </details>
+            ))}
         </div>
 
         <p style={{
