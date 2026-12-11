@@ -6267,7 +6267,7 @@ const handleLogout = async () => {
   }}
 >
         {currentUser?.role !== 'doctor' && (
-  <button onClick={() => navigate('/')} style={{...navBtnStyle, backgroundColor: window.location.pathname === '/' ? '#3498db' : 'transparent'}}>🏠 الرئيسية</button>
+  <button onClick={() => navigate('/')} style={{...navBtnStyle, }}>🏠 الرئيسيةbackgroundColor: window.location.pathname === '/' ? '#1d4ed8' : 'transparent'</button>
 )}
 
   {/* 🩺 زر الاستشارات الطبية (احكي لنا عن أعراضك) */}
@@ -6276,7 +6276,7 @@ const handleLogout = async () => {
           onClick={() => navigate('/symptoms')} 
           style={{
             ...navBtnStyle, 
-            backgroundColor: window.location.pathname === '/symptoms' ? '#0284c7' : '#e41eb9', // 👈 أخضر فاتح وواضح في الحالة العادية
+            backgroundColor: window.location.pathname === '/symptoms' ? '#075985' : '#86198f', // 👈 أخضر فاتح وواضح في الحالة العادية
             color: '#ffffff', // 👈 ثبات لون الخط أبيض تماماً في الحالتين
             border: '1px solid rgba(255, 255, 255, 0.2)',
             display: 'flex',
@@ -6295,7 +6295,7 @@ const handleLogout = async () => {
     onClick={fetchPatientHistory} 
     style={{
       ...navBtnStyle, 
-      backgroundColor: '#10b981', 
+      backgroundColor: '#047857',
       display: 'flex', 
       alignItems: 'center', 
       gap: '6px',
@@ -6317,8 +6317,8 @@ const handleLogout = async () => {
 )}
         {isAdmin && (
           <>
-            <button onClick={() => navigate('/admin')} style={{...navBtnStyle, backgroundColor: activePage === 'admin' ? '#e67e22' : 'transparent'}}>⚙️ الإدارة</button>
-            <button onClick={() => navigate('/accounting')} style={{...navBtnStyle, backgroundColor: activePage === 'accounting' ? '#e67e22' : 'transparent'}}>💰 الحسابات</button>
+            <button onClick={() => navigate('/admin')} style={{...navBtnStyle, backgroundColor: activePage === 'admin' ? '#9a3412' : 'transparent'}}>⚙️ الإدارة</button>
+            <button onClick={() => navigate('/accounting')} style={{...navBtnStyle, backgroundColor: activePage === 'accounting' ? '#9a3412' : 'transparent'}}>💰 الحسابات</button>
           </>
         )}
            {currentUser?.role === 'doctor' && (
@@ -6380,7 +6380,7 @@ const handleLogout = async () => {
                 console.log("تم حفظ بيانات الدخول بنجاح");
             }} 
             style={{ 
-                background: '#27ae60', 
+                background: '#15803d', 
                 color: '#fff', 
                 border: 'none', 
                 padding: '12px', 
