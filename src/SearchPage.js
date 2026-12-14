@@ -2027,7 +2027,108 @@ color: 'inherit',
                     <p style={{ fontSize: '18px', color: '#64748b', marginTop: '50px' }}>لا توجد نتائج مطابقة لبحثك.</p>
                 )}
             </div>
+            {/* 🌟 مكون اقتراح أطباء آخرين في نفس التخصص عند البحث باسم طبيب */}
+            {searchTerm.trim() && filteredDoctors.length > 0 && (() => {
+                const targetSpecialty = filteredDoctors[0]?.specialty;
+                if (!targetSpecialty || !slugifyArabic(targetSpecialty)) return null;
 
+                const sameSpecialtyDoctors = activeList.filter(d =>
+                    d.is_active !== false &&
+                    matchesDoctorSpecialty(d, targetSpecialty)
+                );
+                const otherDoctorsCount = sameSpecialtyDoctors.filter(
+                    d => !filteredDoctors.some(fd => String(fd.id) === String(d.id))
+                ).length;
+
+                if (otherDoctorsCount === 0) return null;
+
+                const targetCity = filteredDoctors[0]?.city || '';
+                const sameCityCount = targetCity
+                    ? sameSpecialtyDoctors.filter(
+                        d => d.city === targetCity && !filteredDoctors.some(fd => String(fd.id) === String(d.id))
+                      ).length
+                    : 0;
+
+                return (
+                    <section
+                        aria-label={`أطباء آخرون في تخصص ${targetSpecialty}`}
+                        style={{
+                            maxWidth: '1200px',
+                            margin: '24px auto 10px',
+                            padding: '22px 20px',
+                            background: 'linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%)',
+                            border: '1px solid #bfdbfe',
+                            borderRadius: '20px',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '16px',
+                            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.08)'
+                        }}
+                    >
+                        <div style={{ flex: '1 1 260px', textAlign: 'right' }}>
+                            <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: '800', color: '#0f172a' }}>
+                                🩺 هل تبحث عن خيارات أخرى في تخصص {targetSpecialty}؟
+                            </h3>
+                            <p style={{ margin: 0, fontSize: '14px', color: '#475569', lineHeight: '1.7' }}>
+                                يتوفر {otherDoctorsCount} طبيب آخر في نفس التخصص يمكنك مقارنة أسعار الكشف والمواعيد المتاحة معهم.
+                            </p>
+                        </div>
+
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                            {sameCityCount > 0 && slugifyArabic(targetCity) && (
+                                <Link
+                                    to={`/doctors/${encodeURIComponent(slugifyArabic(targetSpecialty))}/${encodeURIComponent(slugifyArabic(targetCity))}`}
+                                    onClick={() => {
+                                        setSearchTerm('');
+                                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    }}
+                                    style={{
+                                        background: '#ffffff',
+                                        color: '#1d4ed8',
+                                        border: '1.5px solid #2563eb',
+                                        padding: '12px 18px',
+                                        borderRadius: '12px',
+                                        fontWeight: '800',
+                                        fontSize: '14px',
+                                        textDecoration: 'none',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '6px'
+                                    }}
+                                >
+                                    <span>📍 أطباء {targetSpecialty} في {targetCity}</span>
+                                </Link>
+                            )}
+
+                            <Link
+                                to={`/doctors/${encodeURIComponent(slugifyArabic(targetSpecialty))}`}
+                                onClick={() => {
+                                    setSearchTerm('');
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                style={{
+                                    background: '#1d4ed8',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    padding: '12px 22px',
+                                    borderRadius: '12px',
+                                    fontWeight: '800',
+                                    fontSize: '14px',
+                                    textDecoration: 'none',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    boxShadow: '0 4px 12px rgba(29, 78, 216, 0.25)'
+                                }}
+                            >
+                                <span>عرض كل أطباء {targetSpecialty} ({sameSpecialtyDoctors.length}) ←</span>
+                            </Link>
+                        </div>
+                    </section>
+                );
+            })()}
             {/* نافذة الحجز السريعة التفاعلية */}
             {showModal && selectedDoc && (
                 <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(4px)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1100, padding: '16px' }}>
