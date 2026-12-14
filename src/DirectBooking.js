@@ -87,6 +87,19 @@ const saveBookedSlotForDoctor = (doctorId, date, timeSlot) => {
   }
 };
 
+const buildDoctorCanonicalPath = (doc, fallbackId) => {
+  const docId = doc?.id || fallbackId;
+  if (!docId) return '/search';
+  const titlePart = doc?.title ? `${doc.title} ` : '';
+  const rawText = `دكتور ${doc?.name || ''} ${titlePart}${doc?.specialty || ''}`.trim();
+  const cleanSlug = rawText
+    .replace(/[\/\#\?\&\\\:\*\"\'\<\>\|\(\)\,\.]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+  return cleanSlug ? `/dr/${docId}-${encodeURIComponent(cleanSlug)}` : `/dr/${docId}`;
+};
+
 export const DirectBooking = () => {
   // 1. كل الـ States الأصلية
   const [doctor, setDoctor] = useState(null);
@@ -112,46 +125,63 @@ export const DirectBooking = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // 🌟 إذا فتح الزائر الرابط المختصر /d/:id في المتصفح يتم توجيهه تلقائياً إلى رابط الـ SEO الكامل
+// 🌟 توحيد الرابط عند الدخول من /d/:id أو من رابط قديم/معطوب على /dr/:id
   useEffect(() => {
-    if (doctor && location.pathname.startsWith('/d/')) {
-      const docName = doctor.name || '';
-      const docTitle = doctor.title ? `${doctor.title} ` : '';
-      const docSpec = doctor.specialty || '';
-      const docCity = doctor.city ? `-${doctor.city}` : '';
-      const docArea = doctor.area ? `-${doctor.area}` : '';
-      const rawText = `${docName}-${docTitle}${docSpec}${docCity}${docArea}`.trim();
-      const cleanSlug = rawText
-        .replace(/[\/\#\?\&\\\:\*\"\'\<\>\|\(\)\,\.]/g, '')
-        .trim()
-        .replace(/\s+/g, '-');
-      const targetUrl = cleanSlug ? `/dr/${doctor.id || id}-${encodeURIComponent(cleanSlug)}` : `/dr/${doctor.id || id}`;
-      navigate(targetUrl, { replace: true });
+    if (!doctor || !doctor.id || !doctor.name) return;
+    const targetPath = buildDoctorCanonicalPath(doctor, id);
+
+    if (location.pathname.startsWith('/d/')) {
+      navigate(targetPath, { replace: true });
+      return;
+    }
+
+    if (location.pathname.startsWith('/dr/') && String(doctor.id) === String(id)) {
+      try {
+        if (decodeURIComponent(location.pathname) !== decodeURIComponent(targetPath)) {
+          window.history.replaceState(null, '', targetPath);
+        }
+      } catch {
+        // تجاهل خطأ فك تشفير المسار غير الصالح
+      }
     }
   }, [doctor, location.pathname, id, navigate]);
-  // 3. جلب بيانات الطبيب من الـ API
-  useEffect(() => {
-    if (id) {
-      setLoading(true);
-      const apiUrl = `https://clinic-api-ig3d.onrender.com/doctor-direct/${id}`;
-      console.log('🔗 جاري الاتصال بالعنوان:', apiUrl);
 
-      axios.get(apiUrl, { timeout: 8000 })
+  // 3. جلب بيانات الطبيب من الـ API مع إعادة محاولة مرة واحدة دون بيانات مزيفة
+  useEffect(() => {
+    if (!id) return;
+    let isCancelled = false;
+    setLoading(true);
+    setDoctor(null);
+    const apiUrl = `https://clinic-api-ig3d.onrender.com/doctor-direct/${id}`;
+
+    const fetchDoctor = (attempt = 1) => {
+      axios.get(apiUrl, { timeout: 15000 })
         .then(res => {
-          console.log('✅ وصلت البيانات:', res.data);
-          if (res.data && (res.data.name || res.data.id)) {
+          if (isCancelled) return;
+          if (res.data && res.data.id && res.data.name) {
             setDoctor(res.data);
+            setLoading(false);
           } else {
-            setDoctor(getFallbackDoctor(id));
+            setDoctor(null);
+            setLoading(false);
           }
-          setLoading(false);
         })
         .catch(err => {
-          console.warn('⚠️ تعذر جلب البيانات من السيرفر (قد يكون في وضع السكون)، استخدام البيانات المرجعية:', err);
-          setDoctor(getFallbackDoctor(id));
-          setLoading(false);
+          if (isCancelled) return;
+          if (attempt < 2) {
+            setTimeout(() => fetchDoctor(attempt + 1), 2000);
+          } else {
+            console.warn('⚠️ تعذر جلب بيانات الطبيب من السيرفر:', err);
+            setDoctor(null);
+            setLoading(false);
+          }
         });
-    }
+    };
+
+    fetchDoctor(1);
+    return () => {
+      isCancelled = true;
+    };
   }, [id]);
 
   // 4. دالة حساب التاريخ الفعلي لليوم
@@ -496,9 +526,23 @@ const doctorBreadcrumbSchema = {
     ? doctor.availability.split(' - ').map((s) => s.trim()).filter(Boolean)
     : [];
 
-  // تحديث العنوان ووسوم الـ SEO في الرأس ديناميكياً
+ // تحديث العنوان ووسوم الـ SEO في الرأس ديناميكياً
   useEffect(() => {
+    let robotsMeta = document.querySelector('meta[name="robots"]');
+    if (!loading && !doctor) {
+      if (!robotsMeta) {
+        robotsMeta = document.createElement('meta');
+        robotsMeta.setAttribute('name', 'robots');
+        document.head.appendChild(robotsMeta);
+      }
+      robotsMeta.setAttribute('content', 'noindex, nofollow');
+      return;
+    }
+
     if (doctor) {
+      if (robotsMeta) {
+        robotsMeta.setAttribute('content', 'index, follow');
+      }
       document.title = pageTitle;
       
       let metaDesc = document.querySelector('meta[name="description"]');
@@ -1032,19 +1076,32 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
     );
   }
 
-  // شاشة الخطأ إذا لم يتم العثور على الطبيب
+// شاشة الخطأ إذا لم يتم العثور على الطبيب أو تعذر السيرفر مؤقتاً
   if (!doctor) {
     return (
       <div className="doc-page-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
         <style>{embeddedStyles}</style>
         <div style={{ textAlign: 'center', background: '#fff', padding: '40px', borderRadius: '24px', border: '1px solid #e2e8f0', maxWidth: '440px', width: '90%' }}>
           <AlertCircle style={{ width: '48px', height: '48px', color: '#f59e0b', margin: '0 auto 16px auto' }} />
-          <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '0 0 10px 0' }}>عذراً، هذا الرابط غير متوفر</h2>
-          <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '24px' }}>
-            لم نتمكن من الوصول لملف الطبيب المطلوب، يرجى التأكد من كتابة الرابط أو اختيار الطبيب من الدليل.
+          <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '0 0 10px 0' }}>تعذر تحميل بيانات الطبيب مؤقتاً</h2>
+          <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '20px' }}>
+            قد يكون الخادم قيد التنشيط أو الرابط غير مكتمل. يمكنك إعادة المحاولة أو تصفح دليل الأطباء.
           </p>
-          <Link to="/" className="doc-btn-main" style={{ textDecoration: 'none' }}>
-            العودة للصفحة الرئيسية
+          <button
+            onClick={() => window.location.reload()}
+            className="doc-btn-main"
+            style={{ marginBottom: '10px', background: '#059669' }}
+          >
+            🔄 إعادة المحاولة الآن
+          </button>
+          <Link to="/search" className="doc-btn-main" style={{ textDecoration: 'none', marginBottom: '10px' }}>
+            تصفح دليل الأطباء
+          </Link>
+          <Link
+            to="/dr/دكتور-ايمن-عجيب-استشاري-مخ-وأعصاب-وعمود-فقري"
+            style={{ display: 'inline-block', marginTop: '8px', fontSize: '13px', color: '#2563eb', fontWeight: 700, textDecoration: 'none' }}
+          >
+            أو احجز في عيادات د. أيمن عجيب ←
           </Link>
         </div>
       </div>
@@ -1774,21 +1831,5 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
   );
 };
 
-// مولد بيانات احتياطي للعرض في حالة سكون سيرفر Render
-function getFallbackDoctor(id) {
-  return {
-    id: id || 'ayman-aguib',
-    name: 'ايمن عجيب - فرع اكتوبر',
-    specialty: 'مخ وأعصاب',
-    city: 'الجيزة',
-    area: '6 أكتوبر',
-    address: 'ميدان الحصري / فوق شعبان / الدور الرابع',
-    fee: '600',
-    image_url: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=600&auto=format&fit=crop&q=80',
-    availability: 'الأحد (5:00 مساءً إلى 7:00 مساءً) - الأربعاء (5:00 مساءً إلى 7:00 مساءً)',
-    bio: 'استشاري أول جراحة المخ والأعصاب والعمود الفقري، خبرة أكثر من 20 عاماً في علاج الانزلاق الغضروفي، الصداع المزمن، واعتلال الأعصاب الطرفية.',
-    mobile: '01032368436'
-  };
-}
 
 export default DirectBooking;
