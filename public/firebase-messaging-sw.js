@@ -35,7 +35,7 @@ messaging.onBackgroundMessage((payload) => {
   const title =
     payload.data?.notif_title ||
     payload.notification?.title ||
-    'إشعار من منصة دكتور';
+    'إشعار من دكتور EG';
 
   const body =
     payload.data?.notif_body ||

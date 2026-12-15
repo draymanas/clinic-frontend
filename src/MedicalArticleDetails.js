@@ -157,15 +157,15 @@ const isNeuroArticle = article?.article_type === 'neuro';
   const articleTitle = article?.seo_title || article?.title || 'مقال طبي';
   
 const articleDescription =
-  article?.seo_description || article?.summary || 'مقالات ومعلومات طبية من منصة دكتور';
+  article?.seo_description || article?.summary || 'مقالات ومعلومات طبية من دكتور EG';
 
 // رابط المشاركة المختصر الخاص بالمقال
 const shareUrl = `https://www.doctoreg.online/a/${encodeURIComponent(slug)}`;
 
 const handleShareArticle = async () => {
   const shareData = {
-    title: article?.title || 'مقال طبي - منصة دكتور',
-    text: article?.summary || 'اقرأ هذا المقال الطبي على منصة دكتور',
+    title: article?.title || 'مقال طبي - دكتور EG',
+    text: article?.summary || 'اقرأ هذا المقال الطبي على دكتور EG',
     url: shareUrl
   };
 
@@ -304,7 +304,7 @@ const renderContentBlock = (block, index) => {
       {article && (
         <>
           <Helmet>
-          <title>{articleTitle.includes('منصة دكتور') ? articleTitle : `${articleTitle} | منصة دكتور`}</title>
+          <title>{articleTitle.includes('دكتور EG') ? articleTitle : `${articleTitle} | دكتور EG`}</title>
             <meta name="description" content={articleDescription} />
             <link rel="canonical" href={pageUrl} />
             <meta property="og:type" content="article" />
@@ -345,11 +345,11 @@ const renderContentBlock = (block, index) => {
     }
     : {
         "@type": "Organization",
-        "name": "منصة دكتور"
+        "name": "دكتور EG"
     },
     "publisher": {
       "@type": "Organization",
-      "name": "منصة دكتور",
+      "name": "دكتور EG",
       "url": "https://www.doctoreg.online",
       "logo": {
         "@type": "ImageObject",

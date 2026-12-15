@@ -1,13 +1,13 @@
 {
   "specVersion": "1.0",
   "host": {
-    "displayName": "منصة دكتور",
+    "displayName": "دكتور EG",
     "identifier": "doctoreg.online"
   },
   "entries": [
     {
       "identifier": "urn:air:doctoreg.online:medical:doctor-booking",
-      "displayName": "منصة دكتور - حجز الأطباء",
+      "displayName": "دكتور EG - حجز الأطباء",
       "type": "application/ai-skill",
       "url": "https://www.doctoreg.online/search",
       "description": "منصة إلكترونية للبحث عن الأطباء في مصر وتصفح التخصصات والمحافظات والمناطق وحجز المواعيد.",

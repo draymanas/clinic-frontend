@@ -1057,16 +1057,16 @@ function HomePage() {
     const [fSpecialty, setFSpecialty] = useState('الكل');
     const [fCity, setFCity] = useState('الكل');
     const [fArea, setFArea] = useState('الكل');
-   const siteSchema = {
+  const siteSchema = {
     "@context": "https://schema.org",
     "@graph": [
         {
             "@type": "Organization",
             "@id": "https://www.doctoreg.online/#organization",
-            "name": "منصة دكتور",
-            "alternateName": "DOCTOR",
+            "name": "دكتور EG",
+            "alternateName": ["DOCTOR EG", "دكتور eg", "DoctorEg"],
             "url": "https://www.doctoreg.online/",
-            "description": "منصة إلكترونية لحجز مواعيد الأطباء في مصر والبحث عن الأطباء حسب التخصص والمحافظة والمنطقة.",
+            "description": "دكتور EG لحجز مواعيد الأطباء في مصر والبحث عن الأطباء حسب التخصص والمحافظة والمنطقة.",
             "areaServed": {
                 "@type": "Country",
                 "name": "Egypt"
@@ -1076,7 +1076,8 @@ function HomePage() {
             "@type": "WebSite",
             "@id": "https://www.doctoreg.online/#website",
             "url": "https://www.doctoreg.online/",
-            "name": "منصة دكتور | DOCTOR",
+            "name": "دكتور EG",
+            "alternateName": ["DOCTOR EG", "دكتور eg"],
             "publisher": {
                 "@id": "https://www.doctoreg.online/#organization"
             },
@@ -1135,13 +1136,15 @@ return (
             {/* ==============================
                 SEO
             ============================== */}
-            <Helmet>
-                <title>دكتور | منصة حجز الأطباء في مصر</title>
+           <Helmet>
+                <title>دكتور EG | حجز أفضل الأطباء في مصر</title>
 
                 <meta
                     name="description"
-                    content="احجز موعدك مع الأطباء والاستشاريين في مصر بسهولة. ابحث عن الطبيب حسب التخصص والمحافظة والمنطقة واحجز موعدك أونلاين."
+                    content="احجز موعدك مع الأطباء والاستشاريين في مصر بسهولة عبر دكتور EG. ابحث عن الطبيب حسب التخصص والمحافظة والمنطقة واحجز موعدك أونلاين مجاناً."
                 />
+
+                <meta property="og:site_name" content="دكتور EG" />
 
                 <meta
                     name="robots"
@@ -1215,7 +1218,7 @@ return (
 
         <img
             src="/doctor-hero.webp"
-            alt="منصة دكتور لحجز الأطباء في مصر"
+            alt="دكتور EG لحجز الأطباء في مصر"
             className="doctor-hero-image"
             fetchPriority="high"
             loading="eager"

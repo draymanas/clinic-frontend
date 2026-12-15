@@ -7,7 +7,7 @@ function NotificationPage() {
   const navigate = useNavigate();
 
   const [notificationData, setNotificationData] = useState({
-    title: 'إشعار من منصة دكتور',
+    title: 'إشعار من دكتور EG',
     body: 'لا توجد تفاصيل لهذا الإشعار.',
     address: ''
   });
@@ -19,7 +19,7 @@ function NotificationPage() {
 
     if (urlTitle || urlBody) {
       const data = {
-        title: urlTitle || 'إشعار من منصة دكتور',
+        title: urlTitle || 'إشعار من دكتور EG',
         body: urlBody || 'لا توجد تفاصيل لهذا الإشعار.',
         address: urlAddress || ''
       };
@@ -65,7 +65,7 @@ function NotificationPage() {
             padding: '5px'
           }}
         >
-          ← العودة إلى منصة دكتور
+          ← العودة إلى دكتور EG
         </button>
 
         {/* كارت الإشعار */}
@@ -181,7 +181,7 @@ function NotificationPage() {
               fontWeight: '600'
             }}
           >
-            🔵 منصة دكتور | DoctorEG
+            🔵 دكتور EG | DoctorEG
           </div>
         </div>
       </div>

@@ -42,7 +42,7 @@ export default function MedicalArticles() {
         </h1>
 
         <p style={{ color: '#64748b', fontSize: '17px' }}>
-          مقالات ومعلومات طبية من منصة دكتور
+          مقالات ومعلومات طبية من دكتور EG
         </p>
       </header>
 

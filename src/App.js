@@ -935,7 +935,7 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
       }}>
         <div style={{ textAlign: 'center', paddingBottom: '20px', borderBottom: '1px solid #334155', marginBottom: '12px' }}>
           <h3 style={{ margin: '0 0 6px 0', fontSize: '20px', color: '#38bdf8', fontWeight: '800' }}>لوحة الإدارة</h3>
-          <span style={{ fontSize: '12px', color: '#94a3b8' }}>منصة دكتور | DoctorEG</span>
+          <span style={{ fontSize: '12px', color: '#94a3b8' }}>دكتور EG | DoctorEG</span>
         </div>
 
         {/* أزرار التبويبات بالترتيب المطلوب */}
@@ -2234,7 +2234,7 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
   );
 }
 // =====================================================
-// 💰 نظام الحسابات والفواتير الشهرية - منصة دكتور
+// 💰 نظام الحسابات والفواتير الشهرية - دكتور EG
 // =====================================================
 
 function AccountingPage({ doctors = [], appointments = [], adminToken }) {
@@ -2893,7 +2893,7 @@ const platformFee = totalAmount * commissionRate;
   })();
 
 const finalMessage = currentDoc ? `
-🧾 فاتورة مستحقات منصة دكتور
+🧾 فاتورة مستحقات دكتور EG
 
 رقم الفاتورة: ${invoiceNumber}
 الطبيب: ${currentDoc.name}
@@ -4047,7 +4047,7 @@ const downloadMonthlyReportExcel = () => {
         margin: '0 0 6px',
         color: '#0369a1'
       }}>
-        منصة دكتور | التقرير المحاسبي الشهري
+        دكتور EG | التقرير المحاسبي الشهري
       </h2>
 
       <div style={{ fontSize: '14px' }}>
@@ -4698,7 +4698,7 @@ const downloadMonthlyReportExcel = () => {
                   margin: '0 0 5px',
                   fontSize: '22px'
                 }}>
-                  منصة دكتور | DOCTOR
+                  دكتور EG | DOCTOR
                 </h2>
 
                 <strong style={{ color: '#334155' }}>
@@ -6133,7 +6133,7 @@ const handleLogout = async () => {
   >
     <img
   src="/logo105.webp"
-  alt="منصة دكتور"
+  alt="دكتور EG"
   width="60"
   height="60"
   style={{
@@ -6894,7 +6894,7 @@ const handleLogout = async () => {
               <button 
                 onClick={() => {
                   const message = 
-                    `تأكيد حجز موعد كشف رسمي من منصة دكتور:\n` +
+                    `تأكيد حجز موعد كشف رسمي من دكتور EG:\n` +
                     `👤 المريض: ${activeTicket.patientName}\n` +
                     `👨‍⚕️ الدكتور: د. ${activeTicket.doctorName}\n` +
                     `📅 الموعد: ${activeTicket.slot}\n` +

@@ -57,7 +57,7 @@ const ServiceDetails = () => {
     },
     "publisher": {
       "@type": "Organization",
-      "name": "منصة دكتور",
+      "name": "دكتور EG",
       "logo": {
         "@type": "ImageObject",
         "url": "https://www.doctoreg.online/logo512.png"

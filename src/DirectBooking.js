@@ -288,7 +288,7 @@ const getNextDateForDay = (dayName) => {
         doctor_id: doctor?.id || id,
         rating: ratingStars,
         comment: reviewText,
-        patient_name: reviewerName || 'مريض منصة دكتور'
+        patient_name: reviewerName || 'مريض دكتور EG'
       });
       if (res.status === 200) {
         alert("✅ تم إرسال تقييمك ورأيك بنجاح!");
@@ -298,7 +298,7 @@ const getNextDateForDay = (dayName) => {
         setReviews(prev => [{
           id: Date.now(),
           doctor_id: doctor?.id || id,
-          patient_name: reviewerName || 'مريض منصة دكتور',
+          patient_name: reviewerName || 'مريض دكتور EG',
           rating: ratingStars,
           comment: reviewText,
           created_at: new Date().toISOString()
@@ -423,8 +423,8 @@ console.log('📦 بيانات الحجز المرسلة إلى السيرفر:'
     : `د. ${doctorName} | ${specialty} | حجز موعد مباشر`;
 
   const pageDescription = locationText
-    ? `احجز موعدك الآن مع د. ${doctorName}، ${specialty} في ${locationText}. مواعيد العيادة وسعر الكشف وحجز فوري عبر منصة دكتور بدون رسوم إضافية.`
-    : `احجز موعدك الآن مع د. ${doctorName}، ${specialty}. مواعيد العيادة وسعر الكشف وحجز فوري عبر منصة دكتور بدون رسوم إضافية.`;
+    ? `احجز موعدك الآن مع د. ${doctorName}، ${specialty} في ${locationText}. مواعيد العيادة وسعر الكشف وحجز فوري عبر دكتور EG بدون رسوم إضافية.`
+    : `احجز موعدك الآن مع د. ${doctorName}، ${specialty}. مواعيد العيادة وسعر الكشف وحجز فوري عبر دكتور EG بدون رسوم إضافية.`;
 
   // 🌟 1. رابط المشاركة فائق الاختصار للتعليقات وفيسبوك: /d/40
   const shortShareUrl = `https://www.doctoreg.online/d/${doctor?.id || id}`;
@@ -574,6 +574,7 @@ setMetaTag('meta[property="og:title"]', 'property', 'og:title', pageTitle);
 setMetaTag('meta[property="og:description"]', 'property', 'og:description', pageDescription);
 setMetaTag('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
 setMetaTag('meta[property="og:type"]', 'property', 'og:type', 'profile');
+setMetaTag('meta[property="og:site_name"]', 'property', 'og:site_name', 'دكتور EG');
 setMetaTag('meta[property="og:image"]', 'property', 'og:image', doctorImage);
 setMetaTag('meta[property="og:image:alt"]', 'property', 'og:image:alt', `د. ${doctorName}`);
 
