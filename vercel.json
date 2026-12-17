@@ -21,28 +21,37 @@
       "destination": "https://clinic-api-ig3d.onrender.com/sitemap-services.xml"
     },
     {
-  "source": "/sitemap-articles.xml",
-  "destination": "https://clinic-api-ig3d.onrender.com/sitemap-articles.xml"
-},
+      "source": "/sitemap-articles.xml",
+      "destination": "https://clinic-api-ig3d.onrender.com/sitemap-articles.xml"
+    },
     {
       "source": "/d/:slugOrId*",
       "destination": "https://clinic-api-ig3d.onrender.com/d/:slugOrId*"
     },
-    
+    {
+      "source": "/dr/:slugOrId",
+      "destination": "https://clinic-api-ig3d.onrender.com/dr/:slugOrId"
+    },
     {
       "source": "/s/:serviceId*",
       "destination": "https://clinic-api-ig3d.onrender.com/s/:serviceId*"
     },
     {
-  "source": "/a/:slug",
-  "destination": "https://clinic-api-ig3d.onrender.com/a/:slug"
-},
-
-{
-  "source": "/doctors/:path*",
-  "destination": "https://clinic-api-ig3d.onrender.com/doctors/:path*"
-},
-
+      "source": "/a/:slug",
+      "destination": "https://clinic-api-ig3d.onrender.com/a/:slug"
+    },
+    {
+      "source": "/doctors/:specialty",
+      "destination": "https://clinic-api-ig3d.onrender.com/doctors/:specialty"
+    },
+    {
+      "source": "/doctors/:specialty/:city",
+      "destination": "https://clinic-api-ig3d.onrender.com/doctors/:specialty/:city"
+    },
+    {
+      "source": "/doctors/:specialty/:city/:area",
+      "destination": "https://clinic-api-ig3d.onrender.com/doctors/:specialty/:city/:area"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
