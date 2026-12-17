@@ -5818,11 +5818,16 @@ useEffect(() => {
             const user = JSON.parse(savedUser);
             setCurrentUser(user);
 
-            if (user.role === 'doctor') {
-                if (window.location.pathname !== '/notification') {
+           if (user.role === 'doctor') {
+                const currentPath = window.location.pathname;
+                if (
+                    currentPath !== '/notification' &&
+                    !currentPath.startsWith('/dr/') &&
+                    !currentPath.startsWith('/d/')
+                ) {
                     navigate('/dashboard');
                 }
-            } else if (user.role === 'admin') {
+            }else if (user.role === 'admin') {
                 setIsAdmin(true);
 
                 if (window.location.pathname !== '/notification') {
@@ -6484,7 +6489,7 @@ const handleLogout = async () => {
                     const data = await res.json();
 
                     if (res.ok && data.success && data.doctor) {
-                        const doctorData = { ...data.doctor, role: 'doctor' };
+                       const doctorData = { ...data.doctor, role: 'doctor', token: data.token || '' };
 
                         localStorage.setItem('saved_doctor_id', data.doctor.id); 
                         localStorage.setItem('saved_user', JSON.stringify(doctorData)); 

@@ -264,21 +264,48 @@ const getNextDateForDay = (dayName) => {
     }
   }, [doctor, selectedDay, id]);
 
-     const [reviews, setReviews] = useState([]);
+    const [reviews, setReviews] = useState([]);
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [ratingStars, setRatingStars] = useState(5);
   const [reviewText, setReviewText] = useState('');
   const [reviewerName, setReviewerName] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
 
-    // جلب مراجعات وتعليقات هذا الطبيب
-  useEffect(() => {
-    if (doctor?.id || id) {
-      fetch(`https://clinic-api-ig3d.onrender.com/api/doctor-reviews/${doctor?.id || id}`)
-        .then(r => r.json())
-        .then(data => setReviews(Array.isArray(data) ? data : []))
-        .catch(err => console.warn('Could not load reviews:', err));
+  // حالات إعجاب الطبيب وردّه على التعليقات
+  const [replyingReviewId, setReplyingReviewId] = useState(null);
+  const [replyText, setReplyText] = useState('');
+  const [savingReviewActionId, setSavingReviewActionId] = useState(null);
+
+  const getLoggedInDoctorOwner = () => {
+    try {
+      const raw = localStorage.getItem('saved_user');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const targetDocId = doctor?.id || id;
+      if (parsed?.role === 'doctor' && targetDocId && String(parsed.id) === String(targetDocId)) {
+        return parsed;
+      }
+      return null;
+    } catch {
+      return null;
     }
+  };
+
+  const loggedInDoctor = getLoggedInDoctorOwner();
+  const isDoctorOwner = Boolean(loggedInDoctor);
+
+  const fetchDoctorReviews = () => {
+    const targetDocId = doctor?.id || id;
+    if (!targetDocId) return;
+    fetch(`https://clinic-api-ig3d.onrender.com/api/doctor-reviews/${targetDocId}`)
+      .then(r => r.json())
+      .then(data => setReviews(Array.isArray(data) ? data : []))
+      .catch(err => console.warn('Could not load reviews:', err));
+  };
+
+  // جلب مراجعات وتعليقات هذا الطبيب
+  useEffect(() => {
+    fetchDoctorReviews();
   }, [doctor, id]);
 
   const handleDoctorRating = async () => {
@@ -294,15 +321,7 @@ const getNextDateForDay = (dayName) => {
         alert("✅ تم إرسال تقييمك ورأيك بنجاح!");
         setShowRatingModal(false);
         setReviewText('');
-        // إضافة التعليق فوراً للأعلى
-        setReviews(prev => [{
-          id: Date.now(),
-          doctor_id: doctor?.id || id,
-          patient_name: reviewerName || 'مريض دكتور EG',
-          rating: ratingStars,
-          comment: reviewText,
-          created_at: new Date().toISOString()
-        }, ...prev]);
+        fetchDoctorReviews();
       }
     } catch (e) {
       alert("❌ حدث خطأ أثناء إرسال التقييم");
@@ -311,6 +330,58 @@ const getNextDateForDay = (dayName) => {
     }
   };
 
+  const handleToggleReviewLike = async (reviewId) => {
+    if (!loggedInDoctor?.token) {
+      alert('يرجى تسجيل الخروج ثم إعادة تسجيل الدخول كطبيب لتفعيل صلاحية الإعجاب بالتعليقات.');
+      return;
+    }
+    setSavingReviewActionId(reviewId);
+    try {
+      const res = await axios.post(
+        `https://clinic-api-ig3d.onrender.com/api/doctor-reviews/${reviewId}/like`,
+        {},
+        { headers: { Authorization: `Bearer ${loggedInDoctor.token}` } }
+      );
+      if (res.data?.success && res.data?.review) {
+        setReviews(prev => prev.map(r => (r.id === reviewId ? res.data.review : r)));
+      }
+    } catch (err) {
+      const msg = err?.response?.data?.message || 'تعذر تسجيل الإعجاب، تأكد من تسجيل الدخول كطبيب';
+      alert(`❌ ${msg}`);
+    } finally {
+      setSavingReviewActionId(null);
+    }
+  };
+
+  const handleSaveReviewReply = async (reviewId, textOverride) => {
+    if (!loggedInDoctor?.token) {
+      alert('يرجى تسجيل الخروج ثم إعادة تسجيل الدخول كطبيب لتفعيل صلاحية الرد على المرضى.');
+      return;
+    }
+    const finalReply = textOverride !== undefined ? textOverride : replyText.trim();
+    if (textOverride === undefined && !finalReply) {
+      alert('من فضلك اكتب الرد أولاً');
+      return;
+    }
+    setSavingReviewActionId(reviewId);
+    try {
+      const res = await axios.post(
+        `https://clinic-api-ig3d.onrender.com/api/doctor-reviews/${reviewId}/reply`,
+        { reply: finalReply },
+        { headers: { Authorization: `Bearer ${loggedInDoctor.token}` } }
+      );
+      if (res.data?.success && res.data?.review) {
+        setReviews(prev => prev.map(r => (r.id === reviewId ? res.data.review : r)));
+        setReplyingReviewId(null);
+        setReplyText('');
+      }
+    } catch (err) {
+      const msg = err?.response?.data?.message || 'تعذر حفظ الرد، تأكد من تسجيل الدخول كطبيب';
+      alert(`❌ ${msg}`);
+    } finally {
+      setSavingReviewActionId(null);
+    }
+  };
   // 5. تأكيد الحجز وإرسال البيانات للـ API
   const handleConfirmBooking = async () => {
     if (!selectedDay) {
@@ -1572,14 +1643,198 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
                           {'★'.repeat(Math.round(rev.rating || 5))}
                         </div>
                       </div>
-                      {rev.comment && (
+                     {rev.comment && (
                         <p style={{ margin: '4px 0 6px 0', fontSize: '16.5px', color: '#102ca8', lineHeight: '1.8' }}>
                           "{rev.comment}"
                         </p>
                       )}
-                      <div style={{ fontSize: '12px', color: '#466188' }}>
-                        {rev.created_at ? new Date(rev.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) : 'مؤخراً'}
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
+                        <div style={{ fontSize: '12px', color: '#466188' }}>
+                          {rev.created_at ? new Date(rev.created_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) : 'مؤخراً'}
+                        </div>
+
+                        {rev.doctor_liked && (
+                          <span
+                            style={{
+                              background: '#fff1f2',
+                              color: '#be123c',
+                              border: '1px solid #fecdd3',
+                              borderRadius: '20px',
+                              padding: '3px 10px',
+                              fontSize: '11.5px',
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}
+                          >
+                            ❤️ أعجب د. {doctorName} بهذا التعليق
+                          </span>
+                        )}
                       </div>
+
+                      {/* 💬 عرض رد الطبيب الرسمي للمرضى */}
+                      {rev.doctor_reply && replyingReviewId !== rev.id && (
+                        <div
+                          style={{
+                            marginTop: '12px',
+                            background: '#eff6ff',
+                            borderRight: '4px solid #2563eb',
+                            borderRadius: '10px',
+                            padding: '10px 14px'
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#1e40af' }}>
+                              🩺 رد د. {doctorName}
+                            </span>
+                            {rev.doctor_reply_at && (
+                              <span style={{ fontSize: '11px', color: '#64748b' }}>
+                                {new Date(rev.doctor_reply_at).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })}
+                              </span>
+                            )}
+                          </div>
+                          <p style={{ margin: 0, fontSize: '14px', color: '#0f172a', lineHeight: '1.7', whiteSpace: 'pre-line' }}>
+                            {rev.doctor_reply}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* 🛠️ أزرار التحكم للطبيب صاحب الحساب فقط */}
+                      {isDoctorOwner && (
+                        <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px dashed #cbd5e1' }}>
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              disabled={savingReviewActionId === rev.id}
+                              onClick={() => handleToggleReviewLike(rev.id)}
+                              style={{
+                                background: rev.doctor_liked ? '#ffe4e6' : '#ffffff',
+                                color: rev.doctor_liked ? '#be123c' : '#334155',
+                                border: `1px solid ${rev.doctor_liked ? '#fda4af' : '#cbd5e1'}`,
+                                borderRadius: '8px',
+                                padding: '5px 12px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                fontFamily: 'inherit'
+                              }}
+                            >
+                              {rev.doctor_liked ? '❤️ تم الإعجاب (إلغاء)' : '👍 أعجبني التعليق'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (replyingReviewId === rev.id) {
+                                  setReplyingReviewId(null);
+                                  setReplyText('');
+                                } else {
+                                  setReplyingReviewId(rev.id);
+                                  setReplyText(rev.doctor_reply || '');
+                                }
+                              }}
+                              style={{
+                                background: '#ffffff',
+                                color: '#1d4ed8',
+                                border: '1px solid #bfdbfe',
+                                borderRadius: '8px',
+                                padding: '5px 12px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                fontFamily: 'inherit'
+                              }}
+                            >
+                              {rev.doctor_reply ? '✏️ تعديل الرد' : '💬 رد على المريض'}
+                            </button>
+                          </div>
+
+                          {replyingReviewId === rev.id && (
+                            <div style={{ marginTop: '10px' }}>
+                              <textarea
+                                rows={3}
+                                value={replyText}
+                                onChange={(e) => setReplyText(e.target.value)}
+                                placeholder="اكتب ردك الطبي أو شكرك للمريض هنا..."
+                                style={{
+                                  width: '100%',
+                                  padding: '10px 12px',
+                                  borderRadius: '10px',
+                                  border: '1.5px solid #93c5fd',
+                                  fontSize: '13.5px',
+                                  fontFamily: 'inherit',
+                                  resize: 'vertical',
+                                  marginBottom: '8px'
+                                }}
+                              />
+                              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  disabled={savingReviewActionId === rev.id}
+                                  onClick={() => handleSaveReviewReply(rev.id)}
+                                  style={{
+                                    background: '#0284c7',
+                                    color: '#ffffff',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    padding: '6px 14px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    fontFamily: 'inherit'
+                                  }}
+                                >
+                                  {savingReviewActionId === rev.id ? 'جاري الحفظ...' : '✓ حفظ الرد'}
+                                </button>
+
+                                {rev.doctor_reply && (
+                                  <button
+                                    type="button"
+                                    disabled={savingReviewActionId === rev.id}
+                                    onClick={() => handleSaveReviewReply(rev.id, '')}
+                                    style={{
+                                      background: '#fef2f2',
+                                      color: '#dc2626',
+                                      border: '1px solid #fecaca',
+                                      borderRadius: '8px',
+                                      padding: '6px 12px',
+                                      fontSize: '12px',
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                      fontFamily: 'inherit'
+                                    }}
+                                  >
+                                    حذف الرد
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReplyingReviewId(null);
+                                    setReplyText('');
+                                  }}
+                                  style={{
+                                    background: '#f1f5f9',
+                                    color: '#475569',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    padding: '6px 12px',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    fontFamily: 'inherit'
+                                  }}
+                                >
+                                  إلغاء
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
