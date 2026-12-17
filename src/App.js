@@ -6,6 +6,7 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
+  Link,
   useNavigate,
   useLocation,
   Navigate
@@ -6271,29 +6272,33 @@ const handleLogout = async () => {
     minWidth: 0
   }}
 >
-       {currentUser?.role !== 'doctor' && (
-  <button
-    onClick={() => navigate('/')}
+      {currentUser?.role !== 'doctor' && (
+  <Link
+    to="/"
     style={{
       ...navBtnStyle,
       backgroundColor: '#1d4ed8',
-      color: '#ffffff'
+      color: '#ffffff',
+      textDecoration: 'none',
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '6px'
     }}
   >
     🏠 الرئيسية
-  </button>
+  </Link>
 )}
 
   {/* 🩺 زر الاستشارات الطبية (احكي لنا عن أعراضك) */}
-      {/* 🩺 زر الاستشارات الطبية (احكي لنا عن أعراضك) */}
-        <button 
-          onClick={() => navigate('/symptoms')} 
+        <Link 
+          to="/symptoms" 
           style={{
             ...navBtnStyle, 
-            backgroundColor: window.location.pathname === '/symptoms' ? '#075985' : '#86198f', // 👈 أخضر فاتح وواضح في الحالة العادية
-            color: '#ffffff', // 👈 ثبات لون الخط أبيض تماماً في الحالتين
+            backgroundColor: window.location.pathname === '/symptoms' ? '#075985' : '#86198f',
+            color: '#ffffff',
             border: '1px solid rgba(255, 255, 255, 0.2)',
-            display: 'flex',
+            textDecoration: 'none',
+            display: 'inline-flex',
             alignItems: 'center',
             gap: '6px'
           }}
@@ -6301,7 +6306,7 @@ const handleLogout = async () => {
         >
           <span>🩺</span>
           <span>استشارات طبية</span>
-        </button>
+        </Link>
 
 {/* 📋 زر سجل الحجوزات يظهر للمريض المسجل فقط */}
 {currentUser?.role === 'patient' && currentUser?.mobile && (
@@ -6322,16 +6327,20 @@ const handleLogout = async () => {
 )}
 
 {(currentUser?.role !== 'admin' && currentUser?.role !== 'patient') && (
-  <button
-    onClick={() => navigate('/join')}
+  <Link
+    to="/join"
     style={{
       ...navBtnStyle,
       backgroundColor: '#059669',
-      color: '#ffffff'
+      color: '#ffffff',
+      textDecoration: 'none',
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '6px'
     }}
   >
     👨‍⚕️ انضمام طبيب
-  </button>
+  </Link>
 )}
         {isAdmin && (
           <>
