@@ -1026,26 +1026,26 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
 
            {/* جدول الأطباء */}
             <div style={{ background: '#fff', borderRadius: '16px', overflowX: 'auto', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}>
+             <table style={{ width: '100%', minWidth: '920px', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'right' }}>
                 <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                   <tr>
-                    <th style={{ padding: '14px 16px', color: '#475569' }}>الدكتور</th>
-                    <th style={{ padding: '14px 12px', color: '#475569', width: '130px', whiteSpace: 'nowrap' }}>موبايل العيادة</th>
-                    <th style={{ padding: '14px 14px', color: '#475569' }}>المحافظة والمنطقة</th>
+                    <th style={{ padding: '14px 14px', color: '#475569', width: '190px', textAlign: 'right' }}>الدكتور</th>
+                    <th style={{ padding: '14px 10px', color: '#475569', width: '130px', whiteSpace: 'nowrap', textAlign: 'right' }}>موبايل العيادة</th>
+                    <th style={{ padding: '14px 12px', color: '#475569', textAlign: 'right' }}>المحافظة والمنطقة</th>
                     <th style={{ padding: '14px 10px', color: '#475569', textAlign: 'center', width: '75px', whiteSpace: 'nowrap' }}>مميز ⭐</th>
-                    <th style={{ padding: '14px 12px', color: '#475569', width: '115px', whiteSpace: 'nowrap' }}>الحالة</th>
+                    <th style={{ padding: '14px 10px', color: '#475569', textAlign: 'center', width: '115px', whiteSpace: 'nowrap' }}>الحالة</th>
                     <th style={{ padding: '14px 10px', color: '#475569', textAlign: 'center', width: '80px', whiteSpace: 'nowrap' }}>الترتيب</th>
-                    <th style={{ padding: '14px 14px', color: '#475569', textAlign: 'center', width: '215px', whiteSpace: 'nowrap' }}>الإجراء</th>
+                    <th style={{ padding: '14px 12px', color: '#475569', textAlign: 'center', width: '215px', whiteSpace: 'nowrap' }}>الإجراء</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredAdminDoctors.map(d => (
                     <tr key={d.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '14px 18px', fontWeight: 'bold', color: '#1e293b' }}>
+                     <td style={{ padding: '14px 14px', fontWeight: 'bold', color: '#1e293b', textAlign: 'right' }}>
                         {d.name}
                         <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 'normal' }}>{d.specialty}</div>
                       </td>
-                     <td style={{ padding: '14px 12px', color: '#0f172a', fontWeight: 'bold', whiteSpace: 'nowrap', width: '130px' }}>
+                      <td style={{ padding: '14px 10px', color: '#0f172a', fontWeight: 'bold', whiteSpace: 'nowrap', width: '130px', textAlign: 'right' }}>
                         {d.mobile ? (
                           <a
                             href={`tel:${d.mobile}`}
@@ -1059,7 +1059,7 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
                           <span style={{ color: '#94a3b8', fontSize: '12.5px', fontWeight: 'normal' }}>غير متاح</span>
                         )}
                       </td>
-                      <td style={{ padding: '14px 18px', color: '#475569' }}>{d.city} - {d.area || 'عام'}</td>
+                      <td style={{ padding: '14px 12px', color: '#475569', textAlign: 'right' }}>{d.city} - {d.area || 'عام'}</td>
                       <td style={{ textAlign: 'center', padding: '14px' }}>
                         <input
                           type="checkbox"
