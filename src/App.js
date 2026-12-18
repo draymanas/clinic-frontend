@@ -1024,18 +1024,18 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
               </select>
             </div>
 
-            {/* جدول الأطباء */}
-            <div style={{ background: '#fff', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
+           {/* جدول الأطباء */}
+            <div style={{ background: '#fff', borderRadius: '16px', overflowX: 'auto', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}>
                 <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                   <tr>
-                    <th style={{ padding: '14px 18px', color: '#475569' }}>الدكتور</th>
-                    <th style={{ padding: '14px 18px', color: '#475569' }}>موبايل العيادة</th>
-                    <th style={{ padding: '14px 18px', color: '#475569' }}>المحافظة والمنطقة</th>
-                    <th style={{ padding: '14px 18px', color: '#475569', textAlign: 'center' }}>مميز ⭐</th>
-                    <th style={{ padding: '14px 18px', color: '#475569' }}>الحالة</th>
-                    <th style={{ padding: '14px 18px', color: '#475569', textAlign: 'center' }}>الترتيب</th>
-                    <th style={{ padding: '14px 18px', color: '#475569', textAlign: 'center' }}>الإجراء</th>
+                    <th style={{ padding: '14px 16px', color: '#475569' }}>الدكتور</th>
+                    <th style={{ padding: '14px 12px', color: '#475569', width: '130px', whiteSpace: 'nowrap' }}>موبايل العيادة</th>
+                    <th style={{ padding: '14px 14px', color: '#475569' }}>المحافظة والمنطقة</th>
+                    <th style={{ padding: '14px 10px', color: '#475569', textAlign: 'center', width: '75px', whiteSpace: 'nowrap' }}>مميز ⭐</th>
+                    <th style={{ padding: '14px 12px', color: '#475569', width: '115px', whiteSpace: 'nowrap' }}>الحالة</th>
+                    <th style={{ padding: '14px 10px', color: '#475569', textAlign: 'center', width: '80px', whiteSpace: 'nowrap' }}>الترتيب</th>
+                    <th style={{ padding: '14px 14px', color: '#475569', textAlign: 'center', width: '215px', whiteSpace: 'nowrap' }}>الإجراء</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1045,7 +1045,7 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
                         {d.name}
                         <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 'normal' }}>{d.specialty}</div>
                       </td>
-                      <td style={{ padding: '14px 18px', color: '#0f172a', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                     <td style={{ padding: '14px 12px', color: '#0f172a', fontWeight: 'bold', whiteSpace: 'nowrap', width: '130px' }}>
                         {d.mobile ? (
                           <a
                             href={`tel:${d.mobile}`}
@@ -1090,8 +1090,8 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
                           onBlur={(e) => handleOrderChange(d.id, e.target.value)}
                         />
                       </td>
-                     <td style={{ textAlign: 'center', padding: '14px 18px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                     <td style={{ textAlign: 'center', padding: '14px 12px', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px', flexWrap: 'nowrap' }}>
                           <button
                             onClick={() => handleToggle(d.id, !d.is_active)}
                             style={{
