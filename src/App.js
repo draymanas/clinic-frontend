@@ -576,6 +576,24 @@ const handleDelete = async (id) => {
     fetchData();
   };
 
+const handleSuspendToggle = async (id, nextSuspended) => {
+    try {
+      const response = await fetch(`https://clinic-api-ig3d.onrender.com/toggle-doctor-suspend/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ suspended: nextSuspended })
+      });
+      if (!response.ok) throw new Error('فشل تحديث حالة التعليق');
+      fetchData();
+    } catch (err) {
+      console.error('Error suspending doctor:', err);
+      alert('❌ حدث خطأ أثناء تحديث حالة تعليق الطبيب');
+    }
+  };
+
   const handleFeaturedToggle = async (id, currentStatus) => {
     try {
       await fetch(`https://clinic-api-ig3d.onrender.com/update-doctor-featured/${id}`, {
@@ -1042,10 +1060,10 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
                           borderRadius: '8px',
                           fontSize: '12.5px',
                           fontWeight: 'bold',
-                          background: d.is_active ? '#dcfce7' : '#fee2e2',
-                          color: d.is_active ? '#166534' : '#991b1b'
+                          background: !d.is_active ? '#fee2e2' : d.is_suspended ? '#fef3c7' : '#dcfce7',
+                          color: !d.is_active ? '#991b1b' : d.is_suspended ? '#92400e' : '#166534'
                         }}>
-                          {d.is_active ? '✅ مفعل' : '❌ متوقف'}
+                          {!d.is_active ? '❌ متوقف' : d.is_suspended ? '⏸️ معلق (إجازة)' : '✅ مفعل'}
                         </span>
                       </td>
                       <td style={{ textAlign: 'center', padding: '14px' }}>
@@ -1057,38 +1075,54 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
                           onBlur={(e) => handleOrderChange(d.id, e.target.value)}
                         />
                       </td>
-                      <td style={{ textAlign: 'center', padding: '14px 18px' }}>
-                        <button
-                          onClick={() => handleToggle(d.id, !d.is_active)}
-                          style={{
-                            background: d.is_active ? '#f59e0b' : '#10b981',
-                            color: '#fff',
-                            border: 'none',
-                            padding: '6px 14px',
-                            borderRadius: '8px',
-                            cursor: 'pointer',
-                            fontWeight: 'bold',
-                            fontSize: '13px',
-                            marginLeft: '8px'
-                          }}
-                        >
-                          {d.is_active ? 'إيقاف' : 'تفعيل'}
-                        </button>
-                        <button
-                          onClick={() => handleDelete(d.id)}
-                          style={{
-                            background: '#fee2e2',
-                            color: '#ef4444',
-                            border: 'none',
-                            padding: '6px 12px',
-                            borderRadius: '8px',
-                            cursor: 'pointer',
-                            fontWeight: 'bold',
-                            fontSize: '13px'
-                          }}
-                        >
-                          حذف
-                        </button>
+                     <td style={{ textAlign: 'center', padding: '14px 18px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <button
+                            onClick={() => handleToggle(d.id, !d.is_active)}
+                            style={{
+                              background: d.is_active ? '#f59e0b' : '#10b981',
+                              color: '#fff',
+                              border: 'none',
+                              padding: '6px 14px',
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              fontWeight: 'bold',
+                              fontSize: '13px'
+                            }}
+                          >
+                            {d.is_active ? 'إيقاف' : 'تفعيل'}
+                          </button>
+                          <button
+                            onClick={() => handleSuspendToggle(d.id, !d.is_suspended)}
+                            style={{
+                              background: d.is_suspended ? '#0284c7' : '#64748b',
+                              color: '#fff',
+                              border: 'none',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              fontWeight: 'bold',
+                              fontSize: '13px'
+                            }}
+                          >
+                            {d.is_suspended ? 'إلغاء التعليق' : 'تعليق'}
+                          </button>
+                          <button
+                            onClick={() => handleDelete(d.id)}
+                            style={{
+                              background: '#fee2e2',
+                              color: '#ef4444',
+                              border: 'none',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              fontWeight: 'bold',
+                              fontSize: '13px'
+                            }}
+                          >
+                            حذف
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

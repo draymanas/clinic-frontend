@@ -186,6 +186,19 @@ const getDoctorUrl = (doc) => {
     return `/dr/${doc.id}-${encodeURIComponent(cleanSlug)}`;
 };
 
+const getAlternativeDoctorsUrl = (doc) => {
+    const specSlug = slugifyArabic(doc?.specialty);
+    const citySlug = slugifyArabic(doc?.city);
+    const areaSlug = slugifyArabic(doc?.area);
+    if (!specSlug) return '/search';
+    if (citySlug && areaSlug) {
+        return `/doctors/${encodeURIComponent(specSlug)}/${encodeURIComponent(citySlug)}/${encodeURIComponent(areaSlug)}`;
+    }
+    if (citySlug) {
+        return `/doctors/${encodeURIComponent(specSlug)}/${encodeURIComponent(citySlug)}`;
+    }
+    return `/doctors/${encodeURIComponent(specSlug)}`;
+};
 // التحقق من التخصص الأساسي أو الإضافي للطبيب
 const matchesDoctorSpecialty = (doctor, specialty) => {
     return (
@@ -317,6 +330,10 @@ export function SearchPage(props) {
     }, [selectedDoc, selectedDay]);
 
     const handleOpenBooking = (doc) => {
+        if (doc?.is_suspended) {
+            alert('لا يمكن الحجز لهذا الدكتور من خلال الموقع الان');
+            return;
+        }
         setSelectedDoc(doc);
         const slots = doc.availability ? doc.availability.split(' - ').map(s => s.trim()).filter(Boolean) : [];
         if (slots.length > 0) {
@@ -1995,33 +2012,73 @@ color: 'inherit',
     </button>
 </div>
 
-                            <button 
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (!currentUser && typeof openLogin === 'function') { 
-                                        openLogin(); 
-                                    } else { 
-                                        handleOpenBooking(doc);
-                                    }
-                                }} 
-                                style={{ 
-                                    background: '#0f172a', 
-                                    color: '#fff', 
-                                    border: 'none', 
-                                    padding: '12px 18px', 
-                                    borderRadius: '12px', 
-                                    width: '100%', 
-                                    fontWeight: '800', 
-                                    fontSize: '14px',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
-                                    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.15)'
-                                }}
-                                onMouseOver={(e) => e.currentTarget.style.background = '#1e293b'}
-                                onMouseOut={(e) => e.currentTarget.style.background = '#0f172a'}
-                            >
-                                {currentUser || !openLogin ? '⚡ حجز فوري مباشر' : 'سجل دخول للحجز'}
-                            </button>
+                           {doc.is_suspended ? (
+                                <div style={{ width: '100%' }}>
+                                    <div style={{
+                                        background: '#fffbeb',
+                                        color: '#92400e',
+                                        border: '1px solid #fde68a',
+                                        borderRadius: '10px',
+                                        padding: '8px 10px',
+                                        fontSize: '12.5px',
+                                        fontWeight: '800',
+                                        marginBottom: '8px'
+                                    }}>
+                                        لا يمكن الحجز لهذا الدكتور من خلال الموقع الان
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            navigate(getAlternativeDoctorsUrl(doc));
+                                        }}
+                                        style={{
+                                            background: '#2563eb',
+                                            color: '#fff',
+                                            border: 'none',
+                                            padding: '10px 14px',
+                                            borderRadius: '12px',
+                                            width: '100%',
+                                            fontWeight: '800',
+                                            fontSize: '13px',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        {`عرض أطباء آخرين في تخصص ${doc.specialty}${doc.city && doc.area ? ` في ${doc.area}، ${doc.city}` : doc.city ? ` في ${doc.city}` : ''}`}
+                                    </button>
+                                </div>
+                            ) : (
+                                <button 
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (!currentUser && typeof openLogin === 'function') { 
+                                            openLogin(); 
+                                        } else { 
+                                            handleOpenBooking(doc);
+                                        }
+                                    }} 
+                                    style={{ 
+                                        background: '#0f172a', 
+                                        color: '#fff', 
+                                        border: 'none', 
+                                        padding: '12px 18px', 
+                                        borderRadius: '12px', 
+                                        width: '100%', 
+                                        fontWeight: '800', 
+                                        fontSize: '14px',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s',
+                                        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.15)'
+                                    }}
+                                    onMouseOver={(e) => e.currentTarget.style.background = '#1e293b'}
+                                    onMouseOut={(e) => e.currentTarget.style.background = '#0f172a'}
+                                >
+                                    {currentUser || !openLogin ? '⚡ حجز فوري مباشر' : 'سجل دخول للحجز'}
+                                </button>
+                            )}
                         </Link>
                     ))
                 ) : (

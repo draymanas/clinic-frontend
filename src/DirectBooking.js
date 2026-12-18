@@ -384,6 +384,10 @@ const getNextDateForDay = (dayName) => {
   };
   // 5. تأكيد الحجز وإرسال البيانات للـ API
   const handleConfirmBooking = async () => {
+    if (doctor?.is_suspended) {
+      alert('لا يمكن الحجز لهذا الدكتور من خلال الموقع الان');
+      return;
+    }
     if (!selectedDay) {
       alert('من فضلك اختر اليوم المناسب أولاً');
       return;
@@ -488,6 +492,35 @@ console.log('📦 بيانات الحجز المرسلة إلى السيرفر:'
   const city = doctor?.city || '';
   const area = doctor?.area || '';
   const locationText = [area, city].filter(Boolean).join(' - ');
+
+  const isSuspended = Boolean(doctor?.is_suspended);
+
+  const toSeoLocationSlug = (text) =>
+    String(text || '')
+      .replace(/[\/\#\?\&\\\:\*\"\'\<\>\|\(\)\,\.]/g, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-');
+
+  const altSpecSlug = toSeoLocationSlug(doctor?.specialty);
+  const altCitySlug = toSeoLocationSlug(city);
+  const altAreaSlug = toSeoLocationSlug(area);
+
+  const alternativeDoctorsPath = altSpecSlug
+    ? altCitySlug && altAreaSlug
+      ? `/doctors/${encodeURIComponent(altSpecSlug)}/${encodeURIComponent(altCitySlug)}/${encodeURIComponent(altAreaSlug)}`
+      : altCitySlug
+        ? `/doctors/${encodeURIComponent(altSpecSlug)}/${encodeURIComponent(altCitySlug)}`
+        : `/doctors/${encodeURIComponent(altSpecSlug)}`
+    : '/search';
+
+  const altLocationLabel = city && area
+    ? `في ${area}، ${city}`
+    : city
+      ? `في ${city}`
+      : '';
+
+  const alternativeDoctorsLabel = `عرض أطباء آخرين في تخصص ${specialty}${altLocationLabel ? ` ${altLocationLabel}` : ''}`;
 
   const pageTitle = locationText
     ? `د. ${doctorName} | ${specialty} في ${locationText} | حجز موعد مباشر`
@@ -1511,9 +1544,11 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
                   <span className="doc-stat-val" style={{ fontSize: '13px', color: '#334155' }}>في العيادة نقداً</span>
                 </div>
 
-                <div className="doc-stat-pill">
+               <div className="doc-stat-pill">
                   <span className="doc-stat-label">حالة الحجز</span>
-                  <span className="doc-stat-val" style={{ fontSize: '13px', color: '#059669' }}>تأكيد فوري</span>
+                  <span className="doc-stat-val" style={{ fontSize: '13px', color: isSuspended ? '#b45309' : '#059669' }}>
+                    {isSuspended ? 'معلق مؤقتاً' : 'تأكيد فوري'}
+                  </span>
                 </div>
 
                 <div className="doc-stat-pill">
@@ -1523,17 +1558,62 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
               </div>
             </div>
 
-            {/* بطاقة جدول مواعيد العيادة التفاعلي */}
+           {/* بطاقة جدول مواعيد العيادة أو تنبيه التعليق */}
             <div className="doc-card">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '14px', marginBottom: '16px' }}>
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: '#0f172a' }}>
-                  <Calendar size={18} color="#2563eb" />
-                  <span>جدول مواعيد وفترات عمل العيادة</span>
+                  <Calendar size={18} color={isSuspended ? '#d97706' : '#2563eb'} />
+                  <span>{isSuspended ? 'حالة الحجز والمواعيد' : 'جدول مواعيد وفترات عمل العيادة'}</span>
                 </h3>
-                <span style={{ fontSize: '16px', color: '#0d62da' }}>اختر موعدك المفضل</span>
+                {!isSuspended && (
+                  <span style={{ fontSize: '16px', color: '#0d62da' }}>اختر موعدك المفضل</span>
+                )}
               </div>
 
-              {slotsList.length > 0 ? (
+              {isSuspended ? (
+                <div style={{
+                  background: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  borderRadius: '14px',
+                  padding: '22px 18px',
+                  textAlign: 'center'
+                }}>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    color: '#92400e',
+                    fontWeight: 800,
+                    fontSize: '16px',
+                    marginBottom: '14px'
+                  }}>
+                    <AlertCircle size={20} color="#d97706" />
+                    <span>لا يمكن الحجز لهذا الدكتور من خلال الموقع الان</span>
+                  </div>
+
+                  <Link
+                    to={alternativeDoctorsPath}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      background: '#2563eb',
+                      color: '#ffffff',
+                      padding: '12px 20px',
+                      borderRadius: '12px',
+                      fontWeight: 800,
+                      fontSize: '14px',
+                      textDecoration: 'none',
+                      boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)'
+                    }}
+                  >
+                    <Stethoscope size={17} />
+                    <span>{alternativeDoctorsLabel}</span>
+                  </Link>
+                </div>
+              ) : slotsList.length > 0 ? (
                 <div className="doc-slots-grid">
                   {slotsList.map((slot, idx) => {
                     const dayPart = slot.split(' ')[0];
@@ -1590,24 +1670,54 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
                   </div>
                 </div>
 
-                {/* زر الحجز الرسمي الوحيد */}
-                <button
-                  onClick={() => {
-                    if (!selectedDay && slotsList.length > 0) {
-                      setSelectedDay(slotsList[0]);
-                    }
-                    setShowModal(true);
-                  }}
-                  className="doc-btn-main"
-                >
-                  <Calendar size={18} />
-                  <span>احجز موعد كشف الآن</span>
-                </button>
+                {isSuspended ? (
+                  <div style={{
+                    background: '#fffbeb',
+                    border: '1px solid #fde68a',
+                    borderRadius: '14px',
+                    padding: '16px',
+                    textAlign: 'center'
+                  }}>
+                    <div style={{
+                      color: '#92400e',
+                      fontWeight: 800,
+                      fontSize: '14.5px',
+                      lineHeight: '1.7',
+                      marginBottom: '12px'
+                    }}>
+                      لا يمكن الحجز لهذا الدكتور من خلال الموقع الان
+                    </div>
+                    <Link
+                      to={alternativeDoctorsPath}
+                      className="doc-btn-main"
+                      style={{ textDecoration: 'none', background: '#2563eb' }}
+                    >
+                      <Stethoscope size={17} />
+                      <span>{alternativeDoctorsLabel}</span>
+                    </Link>
+                  </div>
+                ) : (
+                  <>
+                    {/* زر الحجز الرسمي الوحيد */}
+                    <button
+                      onClick={() => {
+                        if (!selectedDay && slotsList.length > 0) {
+                          setSelectedDay(slotsList[0]);
+                        }
+                        setShowModal(true);
+                      }}
+                      className="doc-btn-main"
+                    >
+                      <Calendar size={18} />
+                      <span>احجز موعد كشف الآن</span>
+                    </button>
 
-                {/* التنويه الرسمي لحماية المريض */}
-                <div className="doc-official-notice">
-                  🔒 الحجز يتم مباشرة عبر السجل الطبي للعيادة لضمان أسبقية الحضور وتنظيم المواعيد بدون انتظار.
-                </div>
+                    {/* التنويه الرسمي لحماية المريض */}
+                    <div className="doc-official-notice">
+                      🔒 الحجز يتم مباشرة عبر السجل الطبي للعيادة لضمان أسبقية الحضور وتنظيم المواعيد بدون انتظار.
+                    </div>
+                  </>
+                )}
 
                 <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f1f5f9', fontSize: '11px', color: '#94a3b8', textAlign: 'center' }}>
                   كود الطبيب المعتمد: {doctor.id || id}
@@ -1889,7 +1999,7 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
       {/* =====================================================
           4. نافذة الحجز (Modal) - مع تقسيم الساعات كل 15 دقيقة
       ====================================================== */}
-      {showModal && (
+      {showModal && !isSuspended && (
         <div className="doc-modal-backdrop" onClick={() => setShowModal(false)}>
           <div className="doc-modal-content" onClick={e => e.stopPropagation()}>
             
