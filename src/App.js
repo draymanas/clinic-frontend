@@ -1030,6 +1030,7 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
                 <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                   <tr>
                     <th style={{ padding: '14px 18px', color: '#475569' }}>الدكتور</th>
+                    <th style={{ padding: '14px 18px', color: '#475569' }}>موبايل العيادة</th>
                     <th style={{ padding: '14px 18px', color: '#475569' }}>المحافظة والمنطقة</th>
                     <th style={{ padding: '14px 18px', color: '#475569', textAlign: 'center' }}>مميز ⭐</th>
                     <th style={{ padding: '14px 18px', color: '#475569' }}>الحالة</th>
@@ -1043,6 +1044,20 @@ const filteredAdminDoctors = (doctors || []).filter(d => {
                       <td style={{ padding: '14px 18px', fontWeight: 'bold', color: '#1e293b' }}>
                         {d.name}
                         <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 'normal' }}>{d.specialty}</div>
+                      </td>
+                      <td style={{ padding: '14px 18px', color: '#0f172a', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                        {d.mobile ? (
+                          <a
+                            href={`tel:${d.mobile}`}
+                            dir="ltr"
+                            style={{ color: '#0284c7', textDecoration: 'none', display: 'inline-block' }}
+                            title="اضغط للاتصال بالعيادة"
+                          >
+                            📞 {d.mobile}
+                          </a>
+                        ) : (
+                          <span style={{ color: '#94a3b8', fontSize: '12.5px', fontWeight: 'normal' }}>غير متاح</span>
+                        )}
                       </td>
                       <td style={{ padding: '14px 18px', color: '#475569' }}>{d.city} - {d.area || 'عام'}</td>
                       <td style={{ textAlign: 'center', padding: '14px' }}>
