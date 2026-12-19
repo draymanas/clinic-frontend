@@ -84,6 +84,26 @@ const egyptLocations = {
     "مطروح": ["مرسى مطروح", "الحمام", "العلمين", "الضبعة", "السلوم", "سيوة"],
     "الوادي الجديد": ["الخارجة", "الداخلة", "الفرافرة", "باريس"]
 };
+
+const normalizeArabicText = (text) => {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[ىئ]/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
+const matchesArabicSearch = (target, query) => {
+  const cleanQuery = normalizeArabicText(query).replace(/^(دكتور|د\.?)\s+/, '');
+  if (!cleanQuery) return true;
+  const cleanTarget = normalizeArabicText(target);
+  return cleanQuery.split(' ').filter(Boolean).every(word => cleanTarget.includes(word));
+};
+
 const medicalSpecialties = [
   "الكل", "أسنان", "أطفال وحديثي الولادة", "أنف وأذن وحنجرة", "باطنة", "تغذية علاجية",
   "جراحة أطفال", "جراحة أوعية دموية", "جراحة أورام", "جراحة تجميل", "جراحة سمنة ونحافة",
@@ -881,9 +901,7 @@ const getConsultationDraft = (consultation) => {
 
 const filteredAdminDoctors = (doctors || []).filter(d => {
 
-  const matchName = (d.name || '')
-    .toLowerCase()
-    .includes(adminSearch.toLowerCase());
+const matchName = matchesArabicSearch(d.name, adminSearch);
 
   const matchSpecialty =
     adminSpecialty === 'الكل' ||
@@ -2775,15 +2793,15 @@ const monthlyReportTotals = monthlyReportRows.reduce(
     d => String(d.id) === String(selectedDocId)
   );
 
-  // البحث بالاسم أو الكود أو المنطقة
+ // البحث بالاسم أو الكود أو المنطقة
   const filteredDoctors = doctorsList.filter(doc => {
     const text = [
       doc.name,
       doc.id,
       doc.area
-    ].filter(Boolean).join(' ').toLowerCase();
+    ].filter(Boolean).join(' ');
 
-    return text.includes(doctorSearch.trim().toLowerCase());
+    return matchesArabicSearch(text, doctorSearch);
   });
 
   // ==========================================
@@ -2808,8 +2826,8 @@ const handleDoctorSearch = () => {
   }
 
   // ثانيًا: البحث عن تطابق كامل مع الاسم
-  const doctorByName = doctorsList.find(
-    d => String(d.name || '').trim().toLowerCase() === searchValue
+ const doctorByName = doctorsList.find(
+    d => normalizeArabicText(d.name) === normalizeArabicText(searchValue)
   );
 
   if (doctorByName) {

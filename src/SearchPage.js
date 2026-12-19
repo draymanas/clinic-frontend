@@ -199,6 +199,25 @@ const getAlternativeDoctorsUrl = (doc) => {
     }
     return `/doctors/${encodeURIComponent(specSlug)}`;
 };
+
+const normalizeArabicText = (text) => {
+    return String(text || '')
+        .toLowerCase()
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/[ىئ]/g, 'ي')
+        .replace(/ؤ/g, 'و')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim();
+};
+
+const matchesArabicName = (name, query) => {
+    const cleanQuery = normalizeArabicText(query).replace(/^(دكتور|د\.?)\s+/, '');
+    if (!cleanQuery) return true;
+    const cleanName = normalizeArabicText(name);
+    return cleanQuery.split(' ').filter(Boolean).every(word => cleanName.includes(word));
+};
 // التحقق من التخصص الأساسي أو الإضافي للطبيب
 const matchesDoctorSpecialty = (doctor, specialty) => {
     return (
@@ -400,7 +419,7 @@ export function SearchPage(props) {
             matchesDoctorSpecialty(d, fSpecialty) &&
             (fCity === 'الكل' || d.city === fCity) &&
             (fArea === 'الكل' || d.area === fArea) &&
-            d.name?.toLowerCase().includes(searchTerm.toLowerCase())
+            matchesArabicName(d.name, searchTerm)
         )
         .sort((a, b) => {
             const orderA = a.sort_order ?? 999;
