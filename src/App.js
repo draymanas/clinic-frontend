@@ -561,7 +561,73 @@ useEffect(() => {
   }
 }, [adminToken]);
 
+const [articleComments, setArticleComments] = useState([]);
+const [articleReplyDrafts, setArticleReplyDrafts] = useState({});
+const [savingArticleCommentId, setSavingArticleCommentId] = useState(null);
 
+const fetchArticleComments = async () => {
+  try {
+    const res = await fetch('https://clinic-api-ig3d.onrender.com/api/admin/article-comments', {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.success) setArticleComments(data.comments || []);
+  } catch (err) {
+    console.error('Error fetching article comments:', err);
+  }
+};
+
+useEffect(() => {
+  if (adminToken) {
+    fetchArticleComments();
+  }
+}, [adminToken]);
+
+const handleSaveArticleCommentReply = async (commentId, replyText) => {
+  setSavingArticleCommentId(commentId);
+  try {
+    const res = await fetch(`https://clinic-api-ig3d.onrender.com/api/admin/article-comments/${commentId}/reply`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify({ reply: replyText })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert(`⚠️ ${data.error || 'فشل حفظ الرد'}`);
+      return;
+    }
+    setArticleComments((prev) =>
+      prev.map((c) => (c.id === commentId ? { ...c, ...data.comment } : c))
+    );
+    alert('✅ تم حفظ الرد بنجاح');
+  } catch (err) {
+    alert('❌ حدث خطأ أثناء حفظ الرد');
+  } finally {
+    setSavingArticleCommentId(null);
+  }
+};
+
+const handleDeleteArticleComment = async (commentId) => {
+  if (!window.confirm('هل أنت متأكد من حذف هذا التعليق نهائياً؟')) return;
+  try {
+    const res = await fetch(`https://clinic-api-ig3d.onrender.com/api/admin/article-comments/${commentId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      alert(`⚠️ ${data.error || 'فشل حذف التعليق'}`);
+      return;
+    }
+    setArticleComments((prev) => prev.filter((c) => c.id !== commentId));
+  } catch (err) {
+    alert('❌ حدث خطأ أثناء حذف التعليق');
+  }
+};
 
 // دوال إدارة الأطباء
 const handleDelete = async (id) => {
@@ -919,6 +985,7 @@ const matchName = matchesArabicSearch(d.name, adminSearch);
     { id: 'notifications', title: 'الإشعارات', icon: '🔔' },
     { id: 'consultations', title: 'الاستشارات الطبية', icon: '💬' },
     { id: 'articles', title: 'إدارة المقالات', icon: '📰' },
+    { id: 'article_comments', title: 'تعليقات المقالات', icon: '🗨️' },
   ];
 
   return (
@@ -1013,6 +1080,126 @@ const matchName = matchesArabicSearch(d.name, adminSearch);
 {/* 📰 إدارة المقالات الطبية - كل يوم معلومة */}
 {activeTab === 'articles' && (
 <AdminArticles adminToken={adminToken} />
+)}
+{/* 🗨️ إدارة تعليقات المقالات */}
+{activeTab === 'article_comments' && (
+  <div>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+      <h2 style={{ margin: 0, color: '#0f172a', fontSize: '24px', fontWeight: '800' }}>🗨️ تعليقات المقالات</h2>
+      <button
+        type="button"
+        onClick={fetchArticleComments}
+        style={{
+          background: '#0284c7',
+          color: '#fff',
+          border: 'none',
+          padding: '8px 16px',
+          borderRadius: '10px',
+          fontWeight: 'bold',
+          cursor: 'pointer'
+        }}
+      >
+        🔄 تحديث التعليقات ({articleComments.length})
+      </button>
+    </div>
+
+    {articleComments.length === 0 ? (
+      <div style={{ background: '#fff', padding: '30px', borderRadius: '16px', textAlign: 'center', color: '#64748b' }}>
+        لا توجد تعليقات على المقالات حالياً.
+      </div>
+    ) : (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {articleComments.map((c) => {
+          const draftValue = articleReplyDrafts[c.id] ?? c.admin_reply ?? '';
+          return (
+            <div key={c.id} style={{ background: '#fff', borderRadius: '16px', padding: '18px', boxShadow: '0 2px 10px rgba(0,0,0,0.04)', border: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '8px' }}>
+                <div>
+                  <strong style={{ color: '#0f172a', fontSize: '16px' }}>👤 {c.author_name}</strong>
+                  <span style={{ marginRight: '10px', fontSize: '12.5px', color: '#64748b' }}>
+                    {c.created_at ? new Date(c.created_at).toLocaleString('ar-EG') : ''}
+                  </span>
+                </div>
+                <span style={{
+                  padding: '3px 10px',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                  fontWeight: 'bold',
+                  background: c.admin_reply ? '#dcfce7' : '#fef3c7',
+                  color: c.admin_reply ? '#166534' : '#92400e'
+                }}>
+                  {c.admin_reply ? '✅ تم الرد' : '⏳ بانتظار الرد'}
+                </span>
+              </div>
+
+              <div style={{ fontSize: '13.5px', color: '#0284c7', fontWeight: 'bold', marginBottom: '8px' }}>
+                📰 المقال:{' '}
+                <Link to={`/medical-articles/${encodeURIComponent(c.article_slug)}`} style={{ color: '#0284c7' }}>
+                  {c.article_title}
+                </Link>
+              </div>
+
+              <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '10px', color: '#1e293b', marginBottom: '12px', whiteSpace: 'pre-wrap' }}>
+                {c.comment}
+              </div>
+
+              <textarea
+                rows={2}
+                value={draftValue}
+                onChange={(e) => setArticleReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                placeholder="اكتب رد الإدارة هنا..."
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px',
+                  borderRadius: '10px',
+                  border: '1px solid #cbd5e1',
+                  fontSize: '14px',
+                  fontFamily: 'inherit',
+                  marginBottom: '10px'
+                }}
+              />
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  disabled={savingArticleCommentId === c.id}
+                  onClick={() => handleSaveArticleCommentReply(c.id, draftValue)}
+                  style={{
+                    background: '#059669',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '8px 16px',
+                    borderRadius: '8px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {savingArticleCommentId === c.id ? 'جاري الحفظ...' : '💾 حفظ الرد'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDeleteArticleComment(c.id)}
+                  style={{
+                    background: '#fee2e2',
+                    color: '#dc2626',
+                    border: 'none',
+                    padding: '8px 14px',
+                    borderRadius: '8px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  🗑️ حذف التعليق
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    )}
+  </div>
 )}
 
         {/* -------------------- 1. إدارة الأطباء -------------------- */}
@@ -7104,7 +7291,7 @@ const handleLogout = async () => {
 <Route path="/search/:specialtyParam/:cityParam" element={<SearchPage />} />
 <Route path="/search/:specialtyParam" element={<SearchPage />} />
 <Route path="/medical-articles" element={<MedicalArticles />} />
-<Route path="/medical-articles/:slug" element={<MedicalArticleDetails />} />
+<Route path="/medical-articles/:slug" element={<MedicalArticleDetails adminToken={adminToken} />} />
 <Route path="/doctors/:specialtyParam/:cityParam/:areaParam" element={<SearchPage />} />
 <Route path="/doctors/:specialtyParam/:cityParam" element={<SearchPage />} />
 <Route path="/doctors/:specialtyParam" element={<SearchPage />} />

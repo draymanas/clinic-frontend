@@ -5,7 +5,7 @@ import { Helmet } from 'react-helmet';
 
 const API_URL = 'https://clinic-api-ig3d.onrender.com';
 
-export default function MedicalArticleDetails() {
+export default function MedicalArticleDetails({ adminToken = null }) {
   const { slug } = useParams();
 
 
@@ -13,6 +13,17 @@ const [article, setArticle] = useState(null);
 const [loading, setLoading] = useState(true);
 const [error, setError] = useState('');
 const [relatedArticles, setRelatedArticles] = useState([]);
+
+// 💬 حالات التعليقات على المقال
+const [comments, setComments] = useState([]);
+const [loadingComments, setLoadingComments] = useState(false);
+const [commentAuthor, setCommentAuthor] = useState('');
+const [commentBody, setCommentBody] = useState('');
+const [submittingComment, setSubmittingComment] = useState(false);
+const [commentNotice, setCommentNotice] = useState('');
+const [replyDrafts, setReplyDrafts] = useState({});
+const [activeReplyId, setActiveReplyId] = useState(null);
+const [savingReplyId, setSavingReplyId] = useState(null);
 
 
   useEffect(() => {
@@ -145,6 +156,118 @@ useEffect(() => {
   };
 }, [article]);
 
+useEffect(() => {
+    if (!slug) return;
+    let cancelled = false;
+
+    const fetchComments = async () => {
+      setLoadingComments(true);
+      try {
+        const res = await fetch(`${API_URL}/api/medical-articles/${encodeURIComponent(slug)}/comments`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && data.success) {
+          setComments(data.comments || []);
+        }
+      } catch (err) {
+        console.error('خطأ تحميل التعليقات:', err);
+      } finally {
+        if (!cancelled) setLoadingComments(false);
+      }
+    };
+
+    fetchComments();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    setCommentNotice('');
+
+    if (commentAuthor.trim().length < 2) {
+      setCommentNotice('⚠️ يرجى كتابة اسمك (حرفين على الأقل)');
+      return;
+    }
+    if (commentBody.trim().length < 3) {
+      setCommentNotice('⚠️ يرجى كتابة تعليق أو استفسار واضح');
+      return;
+    }
+
+    setSubmittingComment(true);
+    try {
+      const res = await fetch(`${API_URL}/api/medical-articles/${encodeURIComponent(slug)}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          author_name: commentAuthor.trim(),
+          comment: commentBody.trim()
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setCommentNotice(`⚠️ ${data.error || 'تعذر نشر التعليق'}`);
+        return;
+      }
+
+      setComments((prev) => [data.comment, ...prev]);
+      setCommentBody('');
+      setCommentNotice('✅ تم نشر تعليقك بنجاح');
+    } catch (err) {
+      setCommentNotice('❌ حدث خطأ في الاتصال، حاول مرة أخرى');
+    } finally {
+      setSubmittingComment(false);
+    }
+  };
+
+  const handleAdminReplyComment = async (commentId) => {
+    if (!adminToken) return;
+    setSavingReplyId(commentId);
+    try {
+      const res = await fetch(`${API_URL}/api/admin/article-comments/${commentId}/reply`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ reply: replyDrafts[commentId] ?? '' })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(`⚠️ ${data.error || 'تعذر حفظ الرد'}`);
+        return;
+      }
+      setComments((prev) => prev.map((c) => (c.id === commentId ? data.comment : c)));
+      setActiveReplyId(null);
+    } catch (err) {
+      alert('❌ حدث خطأ أثناء حفظ الرد');
+    } finally {
+      setSavingReplyId(null);
+    }
+  };
+
+  const handleAdminDeleteComment = async (commentId) => {
+    if (!adminToken) return;
+    if (!window.confirm('هل أنت متأكد من حذف هذا التعليق نهائياً؟')) return;
+    try {
+      const res = await fetch(`${API_URL}/api/admin/article-comments/${commentId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${adminToken}`
+        }
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(`⚠️ ${data.error || 'تعذر حذف التعليق'}`);
+        return;
+      }
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+    } catch (err) {
+      alert('❌ حدث خطأ أثناء حذف التعليق');
+    }
+  };
 
   const pageUrl = `https://www.doctoreg.online/medical-articles/${encodeURIComponent(slug)}`;
 // رابط البروفايل الرسمي لد. أيمن
@@ -586,6 +709,264 @@ const renderContentBlock = (block, index) => {
             
 </footer>
 
+{/* 💬 قسم التعليقات والاستفسارات على المقال */}
+<section style={{
+  marginTop: '35px',
+  padding: '24px',
+  background: '#ffffff',
+  border: '1px solid #e2e8f0',
+  borderRadius: '16px',
+  boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)'
+}}>
+  <h2 style={{
+    color: '#0f172a',
+    fontSize: '22px',
+    margin: '0 0 8px 0'
+  }}>
+    💬 التعليقات والاستفسارات ({comments.length})
+  </h2>
+
+  <p style={{ color: '#64748b', fontSize: '14px', margin: '0 0 18px 0' }}>
+    لديك سؤال أو تعليق حول هذا المقال؟ اكتبه هنا وسيظهر مباشرة.
+  </p>
+
+  <form onSubmit={handleAddComment} style={{
+    background: '#f8fafc',
+    border: '1px solid #e2e8f0',
+    borderRadius: '12px',
+    padding: '16px',
+    marginBottom: '22px'
+  }}>
+    <div style={{ marginBottom: '12px' }}>
+      <label style={{ display: 'block', fontSize: '14px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+        الاسم:
+      </label>
+      <input
+        type="text"
+        value={commentAuthor}
+        onChange={(e) => setCommentAuthor(e.target.value)}
+        placeholder="اكتب اسمك"
+        maxLength={80}
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: '10px 12px',
+          borderRadius: '10px',
+          border: '1px solid #cbd5e1',
+          fontSize: '15px',
+          fontFamily: 'inherit',
+          background: '#ffffff'
+        }}
+      />
+    </div>
+
+    <div style={{ marginBottom: '12px' }}>
+      <label style={{ display: 'block', fontSize: '14px', fontWeight: 'bold', color: '#334155', marginBottom: '6px' }}>
+        تعليقك أو استفسارك:
+      </label>
+      <textarea
+        rows={3}
+        value={commentBody}
+        onChange={(e) => setCommentBody(e.target.value)}
+        placeholder="اكتب تعليقك أو سؤالك حول المقال..."
+        maxLength={1500}
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: '10px 12px',
+          borderRadius: '10px',
+          border: '1px solid #cbd5e1',
+          fontSize: '15px',
+          fontFamily: 'inherit',
+          background: '#ffffff',
+          resize: 'vertical'
+        }}
+      />
+    </div>
+
+    {commentNotice && (
+      <div style={{
+        marginBottom: '12px',
+        padding: '8px 12px',
+        borderRadius: '8px',
+        fontSize: '13.5px',
+        fontWeight: 'bold',
+        background: commentNotice.startsWith('✅') ? '#dcfce7' : '#fef2f2',
+        color: commentNotice.startsWith('✅') ? '#166534' : '#991b1b'
+      }}>
+        {commentNotice}
+      </div>
+    )}
+
+    <button
+      type="submit"
+      disabled={submittingComment}
+      style={{
+        background: '#0284c7',
+        color: '#ffffff',
+        border: 'none',
+        borderRadius: '10px',
+        padding: '11px 22px',
+        fontSize: '15px',
+        fontWeight: 'bold',
+        cursor: submittingComment ? 'not-allowed' : 'pointer',
+        fontFamily: 'inherit'
+      }}
+    >
+      {submittingComment ? 'جاري النشر...' : 'نشر التعليق'}
+    </button>
+  </form>
+
+  {loadingComments ? (
+    <p style={{ color: '#64748b', fontSize: '14px' }}>جاري تحميل التعليقات...</p>
+  ) : comments.length === 0 ? (
+    <p style={{ color: '#64748b', fontSize: '14px', textAlign: 'center', margin: '10px 0' }}>
+      لا توجد تعليقات حتى الآن. كن أول من يشارك برأيه أو استفساره!
+    </p>
+  ) : (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {comments.map((c) => (
+        <div key={c.id} style={{
+          background: '#f8fafc',
+          border: '1px solid #e2e8f0',
+          borderRadius: '12px',
+          padding: '14px 16px'
+        }}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '8px',
+            marginBottom: '6px'
+          }}>
+            <strong style={{ color: '#0f172a', fontSize: '15.5px' }}>
+              👤 {c.author_name}
+            </strong>
+            <span style={{ color: '#64748b', fontSize: '12.5px' }}>
+              {c.created_at ? new Date(c.created_at).toLocaleDateString('ar-EG', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+              }) : ''}
+            </span>
+          </div>
+
+          <p style={{
+            margin: '4px 0 0 0',
+            color: '#1e293b',
+            fontSize: '15.5px',
+            whiteSpace: 'pre-wrap',
+            lineHeight: '1.8'
+          }}>
+            {c.comment}
+          </p>
+
+          {c.admin_reply && (
+            <div style={{
+              marginTop: '12px',
+              padding: '10px 14px',
+              background: '#eff6ff',
+              borderRight: '3px solid #0284c7',
+              borderRadius: '8px'
+            }}>
+              <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#0369a1', marginBottom: '4px' }}>
+                🩺 رد إدارة دكتور EG
+              </div>
+              <p style={{ margin: 0, color: '#0f172a', fontSize: '14.5px', whiteSpace: 'pre-wrap', lineHeight: '1.7' }}>
+                {c.admin_reply}
+              </p>
+            </div>
+          )}
+
+          {adminToken && (
+            <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed #cbd5e1' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveReplyId(activeReplyId === c.id ? null : c.id);
+                    setReplyDrafts((prev) => ({
+                      ...prev,
+                      [c.id]: prev[c.id] ?? c.admin_reply ?? ''
+                    }));
+                  }}
+                  style={{
+                    background: '#e0f2fe',
+                    color: '#0369a1',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '5px 12px',
+                    fontSize: '12.5px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {c.admin_reply ? '✏️ تعديل الرد' : '💬 رد الإدارة'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleAdminDeleteComment(c.id)}
+                  style={{
+                    background: '#fee2e2',
+                    color: '#dc2626',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '5px 12px',
+                    fontSize: '12.5px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  🗑️ حذف
+                </button>
+              </div>
+
+              {activeReplyId === c.id && (
+                <div style={{ marginTop: '10px' }}>
+                  <textarea
+                    rows={2}
+                    value={replyDrafts[c.id] ?? ''}
+                    onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                    placeholder="اكتب رد الإدارة هنا..."
+                    style={{
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      border: '1px solid #94a3b8',
+                      fontSize: '14px',
+                      fontFamily: 'inherit',
+                      marginBottom: '6px'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={savingReplyId === c.id}
+                    onClick={() => handleAdminReplyComment(c.id)}
+                    style={{
+                      background: '#059669',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '6px 14px',
+                      fontSize: '13px',
+                      fontWeight: 'bold',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {savingReplyId === c.id ? 'جاري الحفظ...' : '💾 حفظ الرد'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )}
+</section>
 
 {/* 📚 مقالات طبية ذات صلة */}
 {relatedArticles.length > 0 && (
