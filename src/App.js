@@ -977,6 +977,70 @@ const matchName = matchesArabicSearch(d.name, adminSearch);
   return matchName && matchSpecialty;
 });
 
+// --- حالات ودالة تسجيل حضور الحجوزات للأدمن ---
+  const [appointmentSearch, setAppointmentSearch] = useState('');
+  const [appointmentDoctorFilter, setAppointmentDoctorFilter] = useState('الكل');
+  const [appointmentStatusFilter, setAppointmentStatusFilter] = useState('الكل');
+  const [updatingAppointmentId, setUpdatingAppointmentId] = useState(null);
+
+  const handleUpdateAppointmentStatus = async (appointmentId, newStatus) => {
+    setUpdatingAppointmentId(appointmentId);
+    try {
+      const response = await fetch(
+        `https://clinic-api-ig3d.onrender.com/update-appointment-status/${appointmentId}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`
+          },
+          body: JSON.stringify({ status: newStatus })
+        }
+      );
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || 'فشل تحديث حالة الحجز');
+      }
+
+      if (typeof fetchData === 'function') {
+        await fetchData();
+      }
+    } catch (err) {
+      console.error('Error updating appointment status:', err);
+      alert(`❌ ${err.message || 'حدث خطأ أثناء تحديث حالة الحجز'}`);
+    } finally {
+      setUpdatingAppointmentId(null);
+    }
+  };
+
+  const filteredAdminAppointments = (appointments || []).filter((app) => {
+    const searchVal = appointmentSearch.trim().toLowerCase();
+    const matchSearch =
+      !searchVal ||
+      String(app.patient_name || '').toLowerCase().includes(searchVal) ||
+      String(app.mobile || '').toLowerCase().includes(searchVal) ||
+      String(app.doctor_name || '').toLowerCase().includes(searchVal);
+
+    const matchDoctor =
+      appointmentDoctorFilter === 'الكل' ||
+      String(app.doctor_id) === String(appointmentDoctorFilter);
+
+    const appStatus = String(app.status || 'pending').toLowerCase().trim();
+    const normalizedAppStatus = ['completed', 'done', 'تم', 'attended'].includes(appStatus)
+      ? 'completed'
+      : ['absent', 'no_show', 'no-show', 'غائب'].includes(appStatus)
+        ? 'absent'
+        : ['cancelled', 'canceled', 'ملغي'].includes(appStatus)
+          ? 'cancelled'
+          : 'pending';
+
+    const matchStatus =
+      appointmentStatusFilter === 'الكل' ||
+      normalizedAppStatus === appointmentStatusFilter;
+
+    return matchSearch && matchDoctor && matchStatus;
+  });
   // قائمة أزرار القائمة الجانبية بالترتيب المطلوب
   const menuItems = [
     { id: 'doctors', title: 'إدارة الأطباء', icon: '👨‍⚕️' },
@@ -1354,64 +1418,171 @@ const matchName = matchesArabicSearch(d.name, adminSearch);
 
         {/* -------------------- 2. إدارة الحسابات -------------------- */}
         {activeTab === 'accounting' && (
-       <AccountingPage
+      <AccountingPage
   doctors={doctors}
   appointments={appointments}
   adminToken={adminToken}
+  fetchData={fetchData}
 />
         )}
 
-        {/* -------------------- 3. إدارة الحجوزات -------------------- */}
+       {/* -------------------- 3. إدارة الحجوزات -------------------- */}
         {activeTab === 'appointments' && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
               <h2 style={{ margin: 0, color: '#0f172a', fontSize: '24px', fontWeight: '800' }}>📅 سجل الحجوزات</h2>
               <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '6px 16px', borderRadius: '20px', fontWeight: 'bold', fontSize: '14px' }}>
-                إجمالي الحجوزات: {appointments ? appointments.length : 0}
+                المعروض: {filteredAdminAppointments.length} من {appointments ? appointments.length : 0}
               </span>
             </div>
 
-            <div style={{ background: '#fff', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}>
+            {/* أدوات البحث والفلترة */}
+            <div style={{ display: 'flex', gap: '12px', marginBottom: '18px', backgroundColor: '#fff', padding: '14px', borderRadius: '16px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                value={appointmentSearch}
+                onChange={(e) => setAppointmentSearch(e.target.value)}
+                placeholder="🔍 ابحث باسم المريض أو الموبايل أو الدكتور..."
+                style={{ flex: 2, minWidth: '220px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', outline: 'none' }}
+              />
+
+              <select
+                value={appointmentDoctorFilter}
+                onChange={(e) => setAppointmentDoctorFilter(e.target.value)}
+                style={{ flex: 1, minWidth: '180px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', background: '#fff' }}
+              >
+                <option value="الكل">كل الأطباء</option>
+                {(doctors || []).map((doc) => (
+                  <option key={doc.id} value={doc.id}>{doc.name}</option>
+                ))}
+              </select>
+
+              <select
+                value={appointmentStatusFilter}
+                onChange={(e) => setAppointmentStatusFilter(e.target.value)}
+                style={{ flex: 1, minWidth: '150px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', background: '#fff' }}
+              >
+                <option value="الكل">كل الحالات</option>
+                <option value="pending">⏳ قيد الانتظار</option>
+                <option value="completed">✅ حضر (مكتمل)</option>
+                <option value="absent">❌ لم يحضر (غائب)</option>
+                <option value="cancelled">🚫 ملغي</option>
+              </select>
+            </div>
+
+            <div style={{ background: '#fff', borderRadius: '16px', overflowX: 'auto', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
+              <table style={{ width: '100%', minWidth: '850px', borderCollapse: 'collapse', textAlign: 'right' }}>
                 <thead style={{ background: '#0f172a', color: '#fff' }}>
                   <tr>
-                    <th style={{ padding: '14px 18px' }}>المريض</th>
-                    <th style={{ padding: '14px 18px' }}>الموبايل</th>
-                    <th style={{ padding: '14px 18px' }}>الدكتور والعيادة</th>
-                    <th style={{ padding: '14px 18px' }}>تاريخ الحجز</th>
-                    <th style={{ padding: '14px 18px' }}>الحالة</th>
+                    <th style={{ padding: '14px 14px' }}>المريض</th>
+                    <th style={{ padding: '14px 14px' }}>الموبايل</th>
+                    <th style={{ padding: '14px 14px' }}>الدكتور والعيادة</th>
+                    <th style={{ padding: '14px 14px' }}>تاريخ الحجز</th>
+                    <th style={{ padding: '14px 14px', textAlign: 'center' }}>الحالة</th>
+                    <th style={{ padding: '14px 14px', textAlign: 'center' }}>تسجيل الحضور</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(appointments || []).map(app => (
-                    <tr key={app.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '14px 18px', fontWeight: 'bold', color: '#1e293b' }}>{app.patient_name}</td>
-                      <td style={{ padding: '14px 18px', color: '#475569', direction: 'ltr', textAlign: 'right' }}>{app.mobile}</td>
-                      <td style={{ padding: '14px 18px', color: '#0369a1', fontWeight: '600' }}>{app.doctor_name}</td>
-                      <td style={{ padding: '14px 18px', color: '#16a34a', fontWeight: 'bold' }}>
-                        {app.booking_date || app.appointment_date
-                          ? new Date(app.booking_date || app.appointment_date).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })
-                          : "غير محدد"}
-                        {app.appointment_time ? (
-                          <div style={{ fontSize: '12px', color: '#0369a1', marginTop: '4px' }}>
-                            ⏰ {app.appointment_time}
+                  {filteredAdminAppointments.map(app => {
+                    const st = String(app.status || 'pending').toLowerCase().trim();
+                    const isCompleted = ['completed', 'done', 'تم', 'attended'].includes(st);
+                    const isAbsent = ['absent', 'no_show', 'no-show', 'غائب'].includes(st);
+                    const isCancelled = ['cancelled', 'canceled', 'ملغي'].includes(st);
+                    const isPending = !isCompleted && !isAbsent && !isCancelled;
+                    const isBusy = updatingAppointmentId === app.id;
+
+                    return (
+                      <tr key={app.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '14px 14px', fontWeight: 'bold', color: '#1e293b' }}>{app.patient_name}</td>
+                        <td style={{ padding: '14px 14px', color: '#475569', direction: 'ltr', textAlign: 'right', whiteSpace: 'nowrap' }}>{app.mobile}</td>
+                        <td style={{ padding: '14px 14px', color: '#0369a1', fontWeight: '600' }}>{app.doctor_name}</td>
+                        <td style={{ padding: '14px 14px', color: '#16a34a', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                          {app.booking_date || app.appointment_date
+                            ? new Date(app.booking_date || app.appointment_date).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })
+                            : "غير محدد"}
+                          {app.appointment_time ? (
+                            <div style={{ fontSize: '12px', color: '#0369a1', marginTop: '4px' }}>
+                              ⏰ {app.appointment_time}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td style={{ padding: '14px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <span style={{
+                            padding: '4px 10px',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                            fontWeight: 'bold',
+                            background: isCompleted ? '#dcfce7' : isAbsent ? '#fee2e2' : isCancelled ? '#f1f5f9' : '#fef3c7',
+                            color: isCompleted ? '#166534' : isAbsent ? '#b91c1c' : isCancelled ? '#475569' : '#92400e'
+                          }}>
+                            {isCompleted ? '✅ حضر (مكتمل)' : isAbsent ? '❌ لم يحضر' : isCancelled ? '🚫 ملغي' : '⏳ قيد الانتظار'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '14px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                            <button
+                              type="button"
+                              disabled={isBusy || isCompleted}
+                              onClick={() => handleUpdateAppointmentStatus(app.id, 'completed')}
+                              style={{
+                                background: isCompleted ? '#15803d' : '#dcfce7',
+                                color: isCompleted ? '#fff' : '#166534',
+                                border: '1px solid #86efac',
+                                padding: '5px 10px',
+                                borderRadius: '8px',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                cursor: isBusy || isCompleted ? 'default' : 'pointer',
+                                opacity: isBusy ? 0.6 : 1
+                              }}
+                            >
+                              ✅ حضر
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isBusy || isAbsent}
+                              onClick={() => handleUpdateAppointmentStatus(app.id, 'absent')}
+                              style={{
+                                background: isAbsent ? '#b91c1c' : '#fee2e2',
+                                color: isAbsent ? '#fff' : '#b91c1c',
+                                border: '1px solid #fca5a5',
+                                padding: '5px 10px',
+                                borderRadius: '8px',
+                                fontSize: '12px',
+                                fontWeight: 'bold',
+                                cursor: isBusy || isAbsent ? 'default' : 'pointer',
+                                opacity: isBusy ? 0.6 : 1
+                              }}
+                            >
+                              ❌ لم يحضر
+                            </button>
+
+                            {!isPending && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleUpdateAppointmentStatus(app.id, 'pending')}
+                                title="إرجاع لقيد الانتظار"
+                                style={{
+                                  background: '#f1f5f9',
+                                  color: '#475569',
+                                  border: '1px solid #cbd5e1',
+                                  padding: '5px 8px',
+                                  borderRadius: '8px',
+                                  fontSize: '12px',
+                                  fontWeight: 'bold',
+                                  cursor: isBusy ? 'wait' : 'pointer'
+                                }}
+                              >
+                                ↺
+                              </button>
+                            )}
                           </div>
-                        ) : null}
-                      </td>
-                      <td style={{ padding: '14px 18px' }}>
-                        <span style={{
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          fontSize: '12px',
-                          fontWeight: 'bold',
-                          background: app.status === 'completed' ? '#dcfce7' : '#fef3c7',
-                          color: app.status === 'completed' ? '#166534' : '#92400e'
-                        }}>
-                          {app.status === 'completed' ? 'مكتمل' : 'قيد الانتظار'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -2492,7 +2663,7 @@ const matchName = matchesArabicSearch(d.name, adminSearch);
 // 💰 نظام الحسابات والفواتير الشهرية - دكتور EG
 // =====================================================
 
-function AccountingPage({ doctors = [], appointments = [], adminToken }) {
+function AccountingPage({ doctors = [], appointments = [], adminToken, fetchData }) {
 
   // ==========================================
   // 🎨 أنماط واجهة الحسابات
@@ -2870,6 +3041,35 @@ const getDoctorCommissionRate = (doctor) => {
 
   const doctorsList = Array.isArray(doctors) ? doctors : [];
   const appointmentsList = Array.isArray(appointments) ? appointments : [];
+  const [updatingAccountingAppId, setUpdatingAccountingAppId] = React.useState(null);
+
+  const handleAccountingAppointmentStatus = async (appointmentId, newStatus) => {
+    setUpdatingAccountingAppId(appointmentId);
+    try {
+      const response = await fetch(
+        `https://clinic-api-ig3d.onrender.com/update-appointment-status/${appointmentId}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`
+          },
+          body: JSON.stringify({ status: newStatus })
+        }
+      );
+      if (!response.ok) {
+        throw new Error('فشل تحديث حالة الحجز');
+      }
+      if (typeof fetchData === 'function') {
+        await fetchData();
+      }
+    } catch (err) {
+      console.error(err);
+      alert('❌ حدث خطأ أثناء تحديث حالة الحجز');
+    } finally {
+      setUpdatingAccountingAppId(null);
+    }
+  };
   // ==========================================
 // 📊 التقرير الشهري الشامل لكل العيادات
 // ==========================================
@@ -5036,23 +5236,24 @@ const downloadMonthlyReportExcel = () => {
                 direction: 'rtl'
               }}>
                 <thead>
-                  <tr>
-                    <th style={styles.th}>#</th>
-                    <th style={styles.th}>اسم المريض</th>
-                    <th style={styles.th}>تاريخ الحجز</th>
-                    <th style={styles.th}>الحالة</th>
-                    <th style={styles.th}>قيمة الكشف المحتسبة</th>
-                  </tr>
-                </thead>
+                 <tr>
+                   <th style={styles.th}>#</th>
+                   <th style={styles.th}>اسم المريض</th>
+                   <th style={styles.th}>تاريخ الحجز</th>
+                   <th style={styles.th}>الحالة</th>
+                   <th style={styles.th}>قيمة الكشف المحتسبة</th>
+                   <th style={styles.th}>تسجيل الحضور</th>
+                 </tr>
+               </thead>
 
-                <tbody>
+               <tbody>
 
-                  {doctorAppointments.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        style={{ ...styles.td, textAlign: 'center', padding: '25px' }}
-                      >
+                 {doctorAppointments.length === 0 ? (
+                   <tr>
+                     <td
+                       colSpan={6}
+                       style={{ ...styles.td, textAlign: 'center', padding: '25px' }}
+                     >
                         لا توجد حجوزات لهذا الطبيب خلال الفترة المحددة.
                       </td>
                     </tr>
@@ -5098,11 +5299,49 @@ const downloadMonthlyReportExcel = () => {
                           </td>
 
                           <td style={styles.td}>
-                            {status.completed
-                              ? `${money(consultationFee)} ج.م`
-                              : 'غير محتسب'}
-                          </td>
-                        </tr>
+                         {status.completed
+                           ? `${money(consultationFee)} ج.م`
+                           : 'غير محتسب'}
+                       </td>
+                       <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>
+                         <div style={{ display: 'inline-flex', gap: '5px' }}>
+                           <button
+                             type="button"
+                             disabled={updatingAccountingAppId === app.id || status.completed}
+                             onClick={() => handleAccountingAppointmentStatus(app.id, 'completed')}
+                             style={{
+                               background: status.completed ? '#15803d' : '#dcfce7',
+                               color: status.completed ? '#fff' : '#166534',
+                               border: '1px solid #86efac',
+                               padding: '4px 8px',
+                               borderRadius: '6px',
+                               fontSize: '11px',
+                               fontWeight: 'bold',
+                               cursor: status.completed ? 'default' : 'pointer'
+                             }}
+                           >
+                             ✅ حضر
+                           </button>
+                           <button
+                             type="button"
+                             disabled={updatingAccountingAppId === app.id || status.label === 'غائب'}
+                             onClick={() => handleAccountingAppointmentStatus(app.id, 'absent')}
+                             style={{
+                               background: status.label === 'غائب' ? '#b91c1c' : '#fee2e2',
+                               color: status.label === 'غائب' ? '#fff' : '#b91c1c',
+                               border: '1px solid #fca5a5',
+                               padding: '4px 8px',
+                               borderRadius: '6px',
+                               fontSize: '11px',
+                               fontWeight: 'bold',
+                               cursor: status.label === 'غائب' ? 'default' : 'pointer'
+                             }}
+                           >
+                             ❌ لم يحضر
+                           </button>
+                         </div>
+                       </td>
+                     </tr>
                       );
                     })
 
@@ -7312,10 +7551,11 @@ const handleLogout = async () => {
             {/* صفحة الحسابات (AccountingPage) */}
             <Route path="/accounting" element={
                 <AccountingPage 
-                    doctors={doctors} 
-                    appointments={appointments} 
-                    adminToken={adminToken}
-                />
+                 doctors={doctors} 
+                 appointments={appointments} 
+                 adminToken={adminToken}
+                 fetchData={fetchData}
+             />
             } />
            </Routes>
   </Suspense>
