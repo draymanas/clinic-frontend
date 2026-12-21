@@ -2070,15 +2070,12 @@ color: 'inherit',
                             ) : (
                                 <button 
                                     type="button"
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        if (!currentUser && typeof openLogin === 'function') { 
-                                            openLogin(); 
-                                        } else { 
-                                            handleOpenBooking(doc);
-                                        }
-                                    }} 
+                                   type="button"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    handleOpenBooking(doc);
+                                }} 
                                     style={{ 
                                         background: '#0f172a', 
                                         color: '#fff', 
@@ -2095,7 +2092,7 @@ color: 'inherit',
                                     onMouseOver={(e) => e.currentTarget.style.background = '#1e293b'}
                                     onMouseOut={(e) => e.currentTarget.style.background = '#0f172a'}
                                 >
-                                    {currentUser || !openLogin ? '⚡ حجز فوري مباشر' : 'سجل دخول للحجز'}
+                                   ⚡ حجز فوري مباشر
                                 </button>
                             )}
                         </Link>
