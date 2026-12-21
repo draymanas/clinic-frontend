@@ -963,17 +963,81 @@ const getConsultationDraft = (consultation) => {
     'قلب وأوعية دموية', 'جلدية', 'عيون', 'أنف وأذن وحنجرة', 'مسالك بولية', 'علاج طبيعي'
   ];
 
-const filteredAdminDoctors = (doctors || []).filter(d => {
+const normalizeAdminDigits = (val) =>
+  String(val || '')
+    .replace(/[٠-٩]/g, (d) => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/[۰-۹]/g, (d) => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)]);
 
-const matchName = matchesArabicSearch(d.name, adminSearch);
+const normalizeAdminArabic = (val) =>
+  String(val || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه');
 
-  const matchSpecialty =
-    adminSpecialty === 'الكل' ||
-    d.specialty === adminSpecialty ||
-    d.additional_specialty === adminSpecialty;
+const normalizeAdminPhone = (val) => {
+  let digits = normalizeAdminDigits(val).replace(/\D/g, '');
+  if (digits.startsWith('0020')) digits = '0' + digits.slice(4);
+  else if (digits.startsWith('20') && digits.length >= 11) digits = '0' + digits.slice(2);
+  return digits;
+};
 
-  return matchName && matchSpecialty;
-});
+const rawAdminSearch = adminSearch.trim();
+const searchTextNorm = normalizeAdminArabic(rawAdminSearch);
+const searchDigitsRaw = normalizeAdminDigits(rawAdminSearch).replace(/\D/g, '');
+const searchPhoneNorm = normalizeAdminPhone(rawAdminSearch);
+
+const filteredAdminDoctors = (doctors || [])
+  .filter((d) => {
+    const matchSpecialty =
+      adminSpecialty === 'الكل' ||
+      d.specialty === adminSpecialty ||
+      d.additional_specialty === adminSpecialty;
+
+    if (!matchSpecialty) return false;
+    if (!rawAdminSearch) return true;
+
+    const docName = String(d.name || '').toLowerCase();
+    const docNameNorm = normalizeAdminArabic(d.name);
+    const matchName =
+      docName.includes(rawAdminSearch.toLowerCase()) ||
+      (searchTextNorm && docNameNorm.includes(searchTextNorm));
+
+    const matchId =
+      searchDigitsRaw.length > 0 &&
+      String(d.id || '') === searchDigitsRaw;
+
+    const clinicRawDigits = normalizeAdminDigits(d.mobile).replace(/\D/g, '');
+    const personalRawDigits = normalizeAdminDigits(d.personal_mobile).replace(/\D/g, '');
+    const clinicPhoneNorm = normalizeAdminPhone(d.mobile);
+    const personalPhoneNorm = normalizeAdminPhone(d.personal_mobile);
+
+    const canMatchPhone =
+      searchDigitsRaw.length >= 4 ||
+      (searchDigitsRaw.startsWith('0') && searchDigitsRaw.length >= 3);
+
+    const matchPhone =
+      canMatchPhone &&
+      (
+        clinicRawDigits.includes(searchDigitsRaw) ||
+        personalRawDigits.includes(searchDigitsRaw) ||
+        (searchPhoneNorm && (
+          clinicRawDigits.includes(searchPhoneNorm) ||
+          personalRawDigits.includes(searchPhoneNorm) ||
+          clinicPhoneNorm.includes(searchPhoneNorm) ||
+          personalPhoneNorm.includes(searchPhoneNorm)
+        ))
+      );
+
+    return matchName || matchId || matchPhone;
+  })
+  .sort((a, b) => {
+    if (!searchDigitsRaw) return 0;
+    const aExact = String(a.id || '') === searchDigitsRaw ? 1 : 0;
+    const bExact = String(b.id || '') === searchDigitsRaw ? 1 : 0;
+    return bExact - aExact;
+  });
 
 // --- حالات ودالة تسجيل حضور الحجوزات للأدمن ---
   const [appointmentSearch, setAppointmentSearch] = useState('');
@@ -1278,7 +1342,8 @@ const matchName = matchesArabicSearch(d.name, adminSearch);
             <div style={{ display: 'flex', gap: '15px', marginBottom: '20px', backgroundColor: '#fff', padding: '16px', borderRadius: '16px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', flexWrap: 'wrap' }}>
               <input
                 type="text"
-                placeholder="🔍 ابحث باسم الدكتور..."
+                value={adminSearch}
+                placeholder="🔍 ابحث بالاسم أو الـ ID أو موبايل العيادة أو الموبايل الشخصي..."
                 style={{ flex: 2, minWidth: '220px', padding: '12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '15px', outline: 'none' }}
                 onChange={(e) => setAdminSearch(e.target.value)}
               />
@@ -1308,9 +1373,14 @@ const matchName = matchesArabicSearch(d.name, adminSearch);
                 <tbody>
                   {filteredAdminDoctors.map(d => (
                     <tr key={d.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                     <td style={{ padding: '14px 14px', fontWeight: 'bold', color: '#1e293b', textAlign: 'right' }}>
+                    <td style={{ padding: '14px 18px', fontWeight: 'bold', color: '#1e293b' }}>
                         {d.name}
                         <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 'normal' }}>{d.specialty}</div>
+                        <div style={{ fontSize: '11.5px', color: '#475569', fontWeight: 'normal', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                          <span style={{ background: '#e2e8f0', padding: '1px 7px', borderRadius: '6px', fontWeight: 'bold' }}>ID: {d.id}</span>
+                          {d.mobile && <span>🏥 {d.mobile}</span>}
+                          {d.personal_mobile && <span>📱 {d.personal_mobile}</span>}
+                        </div>
                       </td>
                       <td style={{ padding: '14px 10px', color: '#0f172a', fontWeight: 'bold', whiteSpace: 'nowrap', width: '130px', textAlign: 'right' }}>
                         {d.mobile ? (
