@@ -290,9 +290,19 @@ export function SearchPage(props) {
                 })
             });
             const data = await res.json();
-            if (res.ok) {
+           if (res.ok) {
+                setLocalDoctors(prev =>
+                    prev.map(d =>
+                        d.id === ratingDoc.id
+                            ? {
+                                ...d,
+                                rating: data.rating ?? d.rating,
+                                rating_count: data.rating_count ?? ((Number(d.rating_count) || 0) + 1)
+                            }
+                            : d
+                    )
+                );
                 alert(`✅ تم تسجيل تقييمك بنجاح! التقييم الجديد: ${data.rating} ⭐`);
-                // تحديث القائمة المحلية
                 if (typeof fetchData === 'function') fetchData();
                 setRatingDoc(null);
                 setReviewComment('');
@@ -2008,7 +2018,9 @@ color: 'inherit',
     </span>
 
     <button
+        type="button"
         onClick={(e) => {
+            e.preventDefault();
             e.stopPropagation();
             setRatingDoc(doc);
             setSelectedStars(5);
