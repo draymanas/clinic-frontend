@@ -18,6 +18,8 @@ import { requestForToken, onMessageListener } from './firebase';
 import MedicalArticleDetails from './MedicalArticleDetails';
 import HomePage from './HomePage';
 import PediatricHydrocephalus from './PediatricHydrocephalus';
+import SearchPage from './SearchPage';
+import DirectBooking from './DirectBooking';
 // =====================================================
 // تحميل الصفحات عند الحاجة فقط - React Lazy Loading
 // =====================================================
@@ -27,10 +29,6 @@ const DoctorDashboard = lazy(() => import('./DoctorDashboard'));
 const AymanProfile = lazy(() => import('./AymanProfile'));
 
 const ServiceDetails = lazy(() => import('./ServiceDetails'));
-
-const SearchPage = lazy(() => import('./SearchPage'));
-
-const DirectBooking = lazy(() => import('./DirectBooking'));
 
 const QandA = lazy(() => import('./QandA'));
 
@@ -7526,15 +7524,15 @@ const handleLogout = async () => {
             } />
             {/* مسارات البحث والصفحات النظيفة المتوافقة مع Google SEO */}
  
-<Route path="/search/:specialtyParam/:cityParam/:areaParam" element={<SearchPage />} />
-<Route path="/search/:specialtyParam/:cityParam" element={<SearchPage />} />
-<Route path="/search/:specialtyParam" element={<SearchPage />} />
+<Route path="/search/:specialtyParam/:cityParam/:areaParam" element={<SearchPage doctors={doctors} fetchData={fetchData} currentUser={currentUser} openLogin={() => setShowLoginModal(true)} />} />
+<Route path="/search/:specialtyParam/:cityParam" element={<SearchPage doctors={doctors} fetchData={fetchData} currentUser={currentUser} openLogin={() => setShowLoginModal(true)} />} />
+<Route path="/search/:specialtyParam" element={<SearchPage doctors={doctors} fetchData={fetchData} currentUser={currentUser} openLogin={() => setShowLoginModal(true)} />} />
 <Route path="/medical-articles" element={<MedicalArticles />} />
-<Route path="/medical-articles/:slug" element={<MedicalArticleDetails adminToken={adminToken} />} />
-<Route path="/doctors/:specialtyParam/:cityParam/:areaParam" element={<SearchPage />} />
-<Route path="/doctors/:specialtyParam/:cityParam" element={<SearchPage />} />
-<Route path="/doctors/:specialtyParam" element={<SearchPage />} />
-<Route path="/doctors" element={<SearchPage />} />
+<Route path="/medical-articles/:slug" element={<MedicalArticleDetails />} />
+<Route path="/doctors/:specialtyParam/:cityParam/:areaParam" element={<SearchPage doctors={doctors} fetchData={fetchData} currentUser={currentUser} openLogin={() => setShowLoginModal(true)} />} />
+<Route path="/doctors/:specialtyParam/:cityParam" element={<SearchPage doctors={doctors} fetchData={fetchData} currentUser={currentUser} openLogin={() => setShowLoginModal(true)} />} />
+<Route path="/doctors/:specialtyParam" element={<SearchPage doctors={doctors} fetchData={fetchData} currentUser={currentUser} openLogin={() => setShowLoginModal(true)} />} />
+<Route path="/doctors" element={<SearchPage doctors={doctors} fetchData={fetchData} currentUser={currentUser} openLogin={() => setShowLoginModal(true)} />} />
 <Route
   path="/conditions/pediatric-hydrocephalus"
   element={<PediatricHydrocephalus />}
