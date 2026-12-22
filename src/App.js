@@ -1076,13 +1076,26 @@ const filteredAdminDoctors = (doctors || [])
     }
   };
 
+  const findAppointmentDoctor = (app) =>
+    (doctors || []).find(
+      (d) =>
+        (app.doctor_id && String(d.id) === String(app.doctor_id)) ||
+        (!app.doctor_id && app.doctor_name && d.name === app.doctor_name)
+    );
+
   const filteredAdminAppointments = (appointments || []).filter((app) => {
     const searchVal = appointmentSearch.trim().toLowerCase();
+    const docInfo = findAppointmentDoctor(app);
+    const docSpecialty = docInfo?.specialty || app.specialty || '';
+    const docArea = docInfo?.area || docInfo?.city || app.area || '';
+
     const matchSearch =
       !searchVal ||
       String(app.patient_name || '').toLowerCase().includes(searchVal) ||
       String(app.mobile || '').toLowerCase().includes(searchVal) ||
-      String(app.doctor_name || '').toLowerCase().includes(searchVal);
+      String(app.doctor_name || '').toLowerCase().includes(searchVal) ||
+      String(docSpecialty).toLowerCase().includes(searchVal) ||
+      String(docArea).toLowerCase().includes(searchVal);
 
     const matchDoctor =
       appointmentDoctorFilter === 'الكل' ||
@@ -1538,13 +1551,15 @@ const filteredAdminDoctors = (doctors || [])
               </select>
             </div>
 
-            <div style={{ background: '#fff', borderRadius: '16px', overflowX: 'auto', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
-              <table style={{ width: '100%', minWidth: '850px', borderCollapse: 'collapse', textAlign: 'right' }}>
+           <div style={{ background: '#fff', borderRadius: '16px', overflowX: 'auto', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
+              <table style={{ width: '100%', minWidth: '1020px', borderCollapse: 'collapse', textAlign: 'right' }}>
                 <thead style={{ background: '#0f172a', color: '#fff' }}>
                   <tr>
                     <th style={{ padding: '14px 14px' }}>المريض</th>
                     <th style={{ padding: '14px 14px' }}>الموبايل</th>
                     <th style={{ padding: '14px 14px' }}>الدكتور والعيادة</th>
+                    <th style={{ padding: '14px 14px' }}>التخصص</th>
+                    <th style={{ padding: '14px 14px' }}>المنطقة</th>
                     <th style={{ padding: '14px 14px' }}>تاريخ الحجز</th>
                     <th style={{ padding: '14px 14px', textAlign: 'center' }}>الحالة</th>
                     <th style={{ padding: '14px 14px', textAlign: 'center' }}>تسجيل الحضور</th>
@@ -1558,13 +1573,17 @@ const filteredAdminDoctors = (doctors || [])
                     const isCancelled = ['cancelled', 'canceled', 'ملغي'].includes(st);
                     const isPending = !isCompleted && !isAbsent && !isCancelled;
                     const isBusy = updatingAppointmentId === app.id;
+                    const docInfo = findAppointmentDoctor(app);
+                    const docSpecialty = docInfo?.specialty || app.specialty || '—';
+                    const docArea = docInfo?.area || docInfo?.city || app.area || '—';
 
                     return (
                       <tr key={app.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td style={{ padding: '14px 14px', fontWeight: 'bold', color: '#1e293b' }}>{app.patient_name}</td>
                         <td style={{ padding: '14px 14px', color: '#475569', direction: 'ltr', textAlign: 'right', whiteSpace: 'nowrap' }}>{app.mobile}</td>
                         <td style={{ padding: '14px 14px', color: '#0369a1', fontWeight: '600' }}>{app.doctor_name}</td>
-                        <td style={{ padding: '14px 14px', color: '#16a34a', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '14px 14px', color: '#334155', fontWeight: '600', whiteSpace: 'nowrap' }}>{docSpecialty}</td>
+                        <td style={{ padding: '14px 14px', color: '#475569', whiteSpace: 'nowrap' }}>{docArea}</td> <td style={{ padding: '14px 14px', color: '#16a34a', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                           {app.booking_date || app.appointment_date
                             ? new Date(app.booking_date || app.appointment_date).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' })
                             : "غير محدد"}
