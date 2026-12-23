@@ -107,9 +107,63 @@ export const DirectBooking = () => {
   const [showModal, setShowModal] = useState(false);
   const [showTicket, setShowTicket] = useState(false);
   const [patientData, setPatientData] = useState({ name: '', mobile: '' });
+  const [bookingErrors, setBookingErrors] = useState({});
   const [selectedSlot, setSelectedSlot] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+
+  const normalizeBookingDigits = (val) =>
+    String(val || '')
+      .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+
+  const validateBookingFields = ({ day, time, name, mobile }) => {
+    const errors = {};
+
+    if (!day) {
+      errors.day = 'من فضلك اختر يوم الكشف المناسب أولاً';
+    }
+    if (!time) {
+      errors.time = 'من فضلك اختر ساعة الكشف المناسبة من المواعيد المتاحة';
+    }
+
+    const cleanName = String(name || '').replace(/\s+/g, ' ').trim();
+    const extractLetters = (w) =>
+      w.replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[^a-zA-Z\u0621-\u064A]/g, '');
+
+    if (!cleanName) {
+      errors.name = 'اسم المريض مطلوب لإتمام الحجز (اكتب الاسم ثنائياً على الأقل)';
+    } else if (/[0-9\u0660-\u0669\u06F0-\u06F9]/.test(cleanName)) {
+      errors.name = 'اسم غير صالح: يجب أن يحتوي الاسم على حروف فقط بدون أرقام';
+    } else {
+      const nameParts = cleanName.split(' ').filter(Boolean);
+      if (nameParts.length < 2) {
+        errors.name = 'اكتب الاسم ثنائياً على الأقل (الاسم الأول + اسم الأب، مثال: أحمد محمد)';
+      } else if (nameParts.some((part) => extractLetters(part).length < 2)) {
+        errors.name = 'اسم غير صالح: كل اسم يجب أن يتكون من حرفين على الأقل';
+      }
+    }
+
+    const cleanMobile = normalizeBookingDigits(mobile).replace(/[\s\-()]/g, '');
+    if (!cleanMobile) {
+      errors.mobile = 'رقم الموبايل مطلوب للتواصل وتأكيد الحجز (11 رقم)';
+    } else if (/[^0-9]/.test(cleanMobile)) {
+      errors.mobile = 'رقم موبايل غير صالح: أدخل أرقاماً فقط بدون حروف أو رموز';
+    } else if (cleanMobile.length < 11) {
+      errors.mobile = `رقم الموبايل ناقص (${cleanMobile.length} أرقام فقط) — يجب أن يتكون من 11 رقم`;
+    } else if (cleanMobile.length > 11) {
+      errors.mobile = `رقم الموبايل زائد (${cleanMobile.length} رقم) — يجب أن يتكون من 11 رقم فقط`;
+    } else if (!/^01[0125]\d{8}$/.test(cleanMobile)) {
+      errors.mobile = 'رقم الموبايل غير صحيح — يجب أن يبدأ بـ 010 أو 011 أو 012 أو 015';
+    }
+
+    return {
+      isValid: Object.keys(errors).length === 0,
+      errors,
+      cleanName,
+      cleanMobile
+    };
+  };
 
   // 🌟 حالات اختيار اليوم والساعة كل 15 دقيقة
   const [selectedDay, setSelectedDay] = useState('');
@@ -382,24 +436,23 @@ const getNextDateForDay = (dayName) => {
       setSavingReviewActionId(null);
     }
   };
-  // 5. تأكيد الحجز وإرسال البيانات للـ API
+// 5. تأكيد الحجز وإرسال البيانات للـ API
   const handleConfirmBooking = async () => {
-    if (doctor?.is_suspended) {
-      alert('لا يمكن الحجز لهذا الدكتور من خلال الموقع الان');
+    const validation = validateBookingFields({
+      day: selectedDay,
+      time: selectedTime,
+      name: patientData.name,
+      mobile: patientData.mobile
+    });
+
+    if (!validation.isValid) {
+      setBookingErrors(validation.errors);
       return;
     }
-    if (!selectedDay) {
-      alert('من فضلك اختر اليوم المناسب أولاً');
-      return;
-    }
-    if (!selectedTime) {
-      alert('من فضلك حدد ساعة الكشف المناسبة لك من المواعيد المتاحة (كل 15 دقيقة)');
-      return;
-    }
-    if (!patientData.name.trim() || !patientData.mobile.trim()) {
-      alert('من فضلك أدخل اسم المريض ورقم الهاتف لتأكيد الحجز');
-      return;
-    }
+
+    setBookingErrors({});
+    const { cleanName, cleanMobile } = validation;
+    setPatientData({ name: cleanName, mobile: cleanMobile });
 
     const dayName = selectedDay.split(' ')[0];
     const actualDate = getNextDateForDay(dayName);
@@ -408,69 +461,75 @@ const getNextDateForDay = (dayName) => {
     // حفظ الموعد كمحجوز فوراً لمنع ظهوره لباقي المرضى في الصفحتين
     saveBookedSlotForDoctor(doctor.id || id, actualDate, selectedTime);
     const patientFcmToken = localStorage.getItem('web_fcm_token');
-// جلب توكن إشعارات المريض المحفوظ في المتصفح
- 
 
-console.log(
-  '📱 FCM Token المرسل مع الحجز:',
-  patientFcmToken ? 'موجود ✅' : 'غير موجود ❌'
-);
+    console.log(
+      '📱 FCM Token المرسل مع الحجز:',
+      patientFcmToken ? 'موجود ✅' : 'غير موجود ❌'
+    );
 
-const bookingData = {
-  doctor_id: doctor.id || id,
-  doctor_name: doctor.name,
-  patient_name: patientData.name,
-  mobile: patientData.mobile,
-  appointment_date: actualDate,
-  appointment_time: selectedTime,
-  price: doctor.fee,
-  status: 'pending',
-  // 💡 أرسل التوكن المتاح في الرموز أو الـ LocalStorage مباشرة مع الحجز
-  fcm_token: patientFcmToken || localStorage.getItem('web_fcm_token') || null
-};
+    const bookingData = {
+      doctor_id: doctor.id || id,
+      doctor_name: doctor.name,
+      patient_name: cleanName,
+      mobile: cleanMobile,
+      appointment_date: actualDate,
+      appointment_time: selectedTime,
+      price: doctor.fee,
+      status: 'pending',
+      fcm_token: patientFcmToken || localStorage.getItem('web_fcm_token') || null
+    };
 
-console.log('📦 بيانات الحجز المرسلة إلى السيرفر:', {
-  ...bookingData,
-  fcm_token: bookingData.fcm_token
-});
-
-    setSubmitting(true);
-   try {
-  await axios.post(
-    'https://clinic-api-ig3d.onrender.com/book-appointment',
-    bookingData,
-    { timeout: 7000 }
-  );
-
-  // 📊 إرسال حدث الحجز إلى Google Analytics
-  if (typeof window.gtag === 'function') {
-    window.gtag('event', 'booking_completed', {
-      booking_source: 'direct_booking'
+    console.log('📦 بيانات الحجز المرسلة إلى السيرفر:', {
+      ...bookingData,
+      fcm_token: bookingData.fcm_token
     });
 
-    console.log('✅ تم إرسال حدث الحجز إلى Google Analytics');
-  }
+    let serverRejected = false;
+    setSubmitting(true);
+    try {
+      await axios.post(
+        'https://clinic-api-ig3d.onrender.com/book-appointment',
+        bookingData,
+        { timeout: 7000 }
+      );
 
-} catch (error) {
-      console.warn('استجابة الحجز (تم الاعتماد وعرض التذكرة للمريض):', error);
+      // 📊 إرسال حدث الحجز إلى Google Analytics
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', 'booking_completed', {
+          booking_source: 'direct_booking'
+        });
+
+        console.log('✅ تم إرسال حدث الحجز إلى Google Analytics');
+      }
+    } catch (error) {
+      const status = error?.response?.status;
+      if (status === 400 || status === 403) {
+        serverRejected = true;
+        const serverMsg = error?.response?.data?.error || 'تعذر إتمام الحجز، يرجى مراجعة البيانات المدخلة.';
+        setBookingErrors({ server: serverMsg });
+      } else {
+        console.warn('استجابة الحجز (تم الاعتماد وعرض التذكرة للمريض):', error);
+      }
     } finally {
-      setSelectedSlot(fullSlotString);
       setSubmitting(false);
-      setShowModal(false);
+      if (!serverRejected) {
+        setSelectedSlot(fullSlotString);
+        setShowModal(false);
 
-      // 🌟 حفظ التذكرة بالمتغيرات الصحيحة الخاصة بـ DirectBooking
-      const ticketObj = {
-        patientName: patientData.name,
-        patientMobile: patientData.mobile,
-        doctorName: doctor?.name || doctorName,
-        specialty: doctor?.specialty || specialty,
-        slot: fullSlotString,
-        address: doctor?.address || '',
-        fee: doctor?.fee || '',
-        doctorMobile: doctor?.mobile || ''
-      };
-      sessionStorage.setItem('active_ticket', JSON.stringify(ticketObj));
-      window.dispatchEvent(new Event('storage_ticket'));
+        // 🌟 حفظ التذكرة بالمتغيرات الصحيحة الخاصة بـ DirectBooking
+        const ticketObj = {
+          patientName: cleanName,
+          patientMobile: cleanMobile,
+          doctorName: doctor?.name || doctorName,
+          specialty: doctor?.specialty || specialty,
+          slot: fullSlotString,
+          address: doctor?.address || '',
+          fee: doctor?.fee || '',
+          doctorMobile: doctor?.mobile || ''
+        };
+        sessionStorage.setItem('active_ticket', JSON.stringify(ticketObj));
+        window.dispatchEvent(new Event('storage_ticket'));
+      }
     }
   };
 
@@ -1625,6 +1684,7 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
                         key={idx}
                         className={`doc-slot-card ${isSelected ? 'selected' : ''}`}
                         onClick={() => {
+                          setBookingErrors({});
                           setSelectedDay(slot);
                           setShowModal(true);
                         }}
@@ -1701,11 +1761,12 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
                     {/* زر الحجز الرسمي الوحيد */}
                     <button
                       onClick={() => {
-                        if (!selectedDay && slotsList.length > 0) {
-                          setSelectedDay(slotsList[0]);
-                        }
-                        setShowModal(true);
-                      }}
+                    setBookingErrors({});
+                    if (!selectedDay && slotsList.length > 0) {
+                      setSelectedDay(slotsList[0]);
+                    }
+                    setShowModal(true);
+                  }}
                       className="doc-btn-main"
                     >
                       <Calendar size={18} />
@@ -2018,13 +2079,22 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
               </button>
             </div>
 
-            {/* 1. اختيار اليوم */}
+           {/* 1. اختيار اليوم */}
             <div>
-              <label className="doc-form-label">📅 1. اختر يوم الكشف المتاح:</label>
+              <label className="doc-form-label">
+                📅 1. اختر يوم الكشف المتاح: <span style={{ color: '#dc2626', fontWeight: 900 }}>*</span>
+              </label>
               <select
                 className="doc-form-select"
                 value={selectedDay}
-                onChange={e => setSelectedDay(e.target.value)}
+                onChange={e => {
+                  setSelectedDay(e.target.value);
+                  setBookingErrors(prev => ({ ...prev, day: '', time: '', server: '' }));
+                }}
+                style={{
+                  marginBottom: bookingErrors.day ? '6px' : '14px',
+                  ...(bookingErrors.day ? { borderColor: '#dc2626', background: '#fef2f2', boxShadow: '0 0 0 3px rgba(220, 38, 38, 0.12)' } : {})
+                }}
               >
                 <option value="">-- اضغط لاختيار اليوم المناسب لك --</option>
                 {slotsList.map((slot) => (
@@ -2033,14 +2103,25 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
                   </option>
                 ))}
               </select>
+              {bookingErrors.day && (
+                <div style={{ color: '#dc2626', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+                  ⚠️ {bookingErrors.day}
+                </div>
+              )}
             </div>
 
             {/* 2. تقسيم الساعات كل ربع ساعة واستبعاد المحجوز */}
             {selectedDay && (
-              <div style={{ marginBottom: '16px', background: '#f8fafc', padding: '14px', borderRadius: '14px', border: '1px solid #e2e8f0' }}>
+              <div style={{
+                marginBottom: '16px',
+                background: bookingErrors.time ? '#fef2f2' : '#f8fafc',
+                padding: '14px',
+                borderRadius: '14px',
+                border: bookingErrors.time ? '2px solid #dc2626' : '1px solid #e2e8f0'
+              }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                   <label style={{ fontSize: '13px', fontWeight: '800', color: '#0f172a' }}>
-                    ⏰ 2. اختر وقت الكشف (كل 15 دقيقة):
+                    ⏰ 2. اختر وقت الكشف (كل 15 دقيقة): <span style={{ color: '#dc2626', fontWeight: 900 }}>*</span>
                   </label>
                   {availableTimeSlots.length > 0 && (
                     <span style={{ fontSize: '11px', color: '#059669', background: '#ecfdf5', padding: '2px 8px', borderRadius: '10px', fontWeight: 'bold' }}>
@@ -2064,7 +2145,10 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
                         <button
                           key={timeStr}
                           type="button"
-                          onClick={() => setSelectedTime(timeStr)}
+                          onClick={() => {
+                            setSelectedTime(timeStr);
+                            setBookingErrors(prev => ({ ...prev, time: '', server: '' }));
+                          }}
                           style={{
                             padding: '10px 4px',
                             borderRadius: '10px',
@@ -2092,6 +2176,12 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
                   </div>
                 )}
 
+                {bookingErrors.time && (
+                  <div style={{ color: '#dc2626', fontSize: '12px', fontWeight: 700, marginTop: '8px' }}>
+                    ⚠️ {bookingErrors.time}
+                  </div>
+                )}
+
                 {bookedSlotsList.length > 0 && (
                   <div style={{ fontSize: '11px', color: '#64748b', marginTop: '8px', textAlign: 'center' }}>
                     🔒 المواعيد المحجوزة مسبقاً تم استبعادها تلقائياً.
@@ -2102,28 +2192,77 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
 
             {/* اسم المريض */}
             <div>
-              <label className="doc-form-label">👤 3. اسم المريض ثلاثي:</label>
+              <label className="doc-form-label" style={{ color: bookingErrors.name ? '#dc2626' : undefined }}>
+                👤 3. اسم المريض (ثنائي على الأقل): <span style={{ color: '#dc2626', fontWeight: 900 }}>*</span>
+              </label>
               <input
                 type="text"
                 className="doc-form-input"
-                placeholder="أدخل اسم المريض بالكامل"
+                placeholder="مثال: أحمد محمد علي (اسمين على الأقل)"
                 value={patientData.name}
-                onChange={e => setPatientData({ ...patientData, name: e.target.value })}
+                onChange={e => {
+                  setPatientData({ ...patientData, name: e.target.value });
+                  if (bookingErrors.name || bookingErrors.server) {
+                    setBookingErrors(prev => ({ ...prev, name: '', server: '' }));
+                  }
+                }}
+                style={{
+                  marginBottom: bookingErrors.name ? '6px' : '14px',
+                  ...(bookingErrors.name ? { borderColor: '#dc2626', background: '#fef2f2', boxShadow: '0 0 0 3px rgba(220, 38, 38, 0.12)' } : {})
+                }}
               />
+              {bookingErrors.name && (
+                <div style={{ color: '#dc2626', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+                  ⚠️ {bookingErrors.name}
+                </div>
+              )}
             </div>
 
             {/* رقم الموبايل لتأكيد الحجز */}
             <div>
-              <label className="doc-form-label">📱 4. رقم الموبايل (لاستلام التذكرة والتأكيد):</label>
+              <label className="doc-form-label" style={{ color: bookingErrors.mobile ? '#dc2626' : undefined }}>
+                📱 4. رقم الموبايل (11 رقم لتأكيد الحجز): <span style={{ color: '#dc2626', fontWeight: 900 }}>*</span>
+              </label>
               <input
                 type="tel"
+                inputMode="numeric"
+                maxLength={14}
                 className="doc-form-input"
                 placeholder="مثال: 01012345678"
                 dir="ltr"
                 value={patientData.mobile}
-                onChange={e => setPatientData({ ...patientData, mobile: e.target.value })}
+                onChange={e => {
+                  setPatientData({ ...patientData, mobile: e.target.value });
+                  if (bookingErrors.mobile || bookingErrors.server) {
+                    setBookingErrors(prev => ({ ...prev, mobile: '', server: '' }));
+                  }
+                }}
+                style={{
+                  marginBottom: bookingErrors.mobile ? '6px' : '14px',
+                  ...(bookingErrors.mobile ? { borderColor: '#dc2626', background: '#fef2f2', boxShadow: '0 0 0 3px rgba(220, 38, 38, 0.12)' } : {})
+                }}
               />
+              {bookingErrors.mobile && (
+                <div style={{ color: '#dc2626', fontSize: '12px', fontWeight: 700, marginBottom: '12px' }}>
+                  ⚠️ {bookingErrors.mobile}
+                </div>
+              )}
             </div>
+
+            {bookingErrors.server && (
+              <div style={{
+                background: '#fef2f2',
+                border: '1.5px solid #dc2626',
+                color: '#b91c1c',
+                padding: '10px 12px',
+                borderRadius: '10px',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                marginBottom: '10px'
+              }}>
+                ⚠️ {bookingErrors.server}
+              </div>
+            )}
 
             {/* تأكيد الحجز */}
             <button
@@ -2137,7 +2276,10 @@ breadcrumbScript.text = JSON.stringify(doctorBreadcrumbSchema);
             </button>
 
             <button
-              onClick={() => setShowModal(false)}
+              onClick={() => {
+                setShowModal(false);
+                setBookingErrors({});
+              }}
               style={{
                 width: '100%',
                 background: 'none',
