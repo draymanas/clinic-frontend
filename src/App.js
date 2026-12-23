@@ -1045,6 +1045,45 @@ const filteredAdminDoctors = (doctors || [])
   const [appointmentStatusFilter, setAppointmentStatusFilter] = useState('الكل');
   const [updatingAppointmentId, setUpdatingAppointmentId] = useState(null);
 
+  const currentAdminDate = new Date();
+  const [appointmentMonthFilter, setAppointmentMonthFilter] = useState(currentAdminDate.getMonth() + 1);
+  const [appointmentYearFilter, setAppointmentYearFilter] = useState(currentAdminDate.getFullYear());
+
+  const adminMonthNames = [
+    'يناير', 'فبراير', 'مارس', 'أبريل',
+    'مايو', 'يونيو', 'يوليو', 'أغسطس',
+    'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+  ];
+
+  const getAdminAppointmentDate = (app) => {
+    const raw = app?.booking_date || app?.appointment_date;
+    if (!raw) return null;
+    if (typeof raw === 'string') {
+      const pureDateMatch = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (pureDateMatch) {
+        const year = Number(pureDateMatch[1]);
+        const month = Number(pureDateMatch[2]);
+        const day = Number(pureDateMatch[3]);
+        return new Date(year, month - 1, day);
+      }
+    }
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
+  const appointmentYearOptions = Array.from(
+    new Set([
+      currentAdminDate.getFullYear(),
+      currentAdminDate.getFullYear() + 1,
+      2026,
+      2025,
+      2024,
+      ...(appointments || [])
+        .map((a) => getAdminAppointmentDate(a)?.getFullYear())
+        .filter(Boolean)
+    ])
+  ).sort((a, b) => b - a);
+
   const handleUpdateAppointmentStatus = async (appointmentId, newStatus) => {
     setUpdatingAppointmentId(appointmentId);
     try {
@@ -1114,7 +1153,13 @@ const filteredAdminDoctors = (doctors || [])
       appointmentStatusFilter === 'الكل' ||
       normalizedAppStatus === appointmentStatusFilter;
 
-    return matchSearch && matchDoctor && matchStatus;
+    const appDate = getAdminAppointmentDate(app);
+    const matchMonthYear =
+      Boolean(appDate) &&
+      appDate.getMonth() + 1 === Number(appointmentMonthFilter) &&
+      appDate.getFullYear() === Number(appointmentYearFilter);
+
+    return matchSearch && matchDoctor && matchStatus && matchMonthYear;
   });
   // قائمة أزرار القائمة الجانبية بالترتيب المطلوب
   const menuItems = [
@@ -1549,6 +1594,29 @@ const filteredAdminDoctors = (doctors || [])
                 <option value="absent">❌ لم يحضر (غائب)</option>
                 <option value="cancelled">🚫 ملغي</option>
               </select>
+              <select
+                value={appointmentMonthFilter}
+                onChange={(e) => setAppointmentMonthFilter(Number(e.target.value))}
+                style={{ flex: 1, minWidth: '140px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', background: '#fff', fontWeight: 'bold', color: '#0369a1' }}
+              >
+                {adminMonthNames.map((mName, idx) => (
+                  <option key={mName} value={idx + 1}>
+                    📅 {mName}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={appointmentYearFilter}
+                onChange={(e) => setAppointmentYearFilter(Number(e.target.value))}
+                style={{ flex: 1, minWidth: '110px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '14px', background: '#fff', fontWeight: 'bold', color: '#0369a1' }}
+              >
+                {appointmentYearOptions.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
             </div>
 
            <div style={{ background: '#fff', borderRadius: '16px', overflowX: 'auto', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
@@ -1670,6 +1738,13 @@ const filteredAdminDoctors = (doctors || [])
                       </tr>
                     );
                   })}
+                  {filteredAdminAppointments.length === 0 && (
+                    <tr>
+                      <td colSpan={8} style={{ padding: '28px', textAlign: 'center', color: '#64748b', fontWeight: 'bold' }}>
+                        لا توجد حجوزات مطابقة في شهر {adminMonthNames[appointmentMonthFilter - 1]} {appointmentYearFilter}.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
