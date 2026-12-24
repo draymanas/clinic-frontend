@@ -594,7 +594,7 @@ const getNextDateForDay = (dayName) => {
 // 🌟 2. رابط الـ SEO الرسمي للطبيب
 // يجب أن يطابق Sitemap و Redirect /d/:id حرفيًا
 const seoRawText =
-    `دكتور ${doctorName} ${doctor?.title ? `${doctor.title} ` : ''}${specialty}`.trim();
+    `دكتور ${doctorName} ${doctor?.title ? `${doctor.title} ` : ''}${doctor?.specialty || ''}`.trim();
 
 const seoSlug = seoRawText
     .replace(/[\/\#\?\&\\\:\*\"\'\<\>\|\(\)\,\.]/g, '')
