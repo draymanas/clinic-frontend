@@ -172,9 +172,24 @@ const periodsArr = ["مساءً", "صباحاً"];
     return null;
 }).filter(Boolean).join(' - ');
 
+       const cleanRegDigits = (v) =>
+            String(v || '')
+                .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00A0]/g, '')
+                .trim()
+                .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
+
+        const cleanRegPhone = (v) => {
+            let digits = cleanRegDigits(v).replace(/\D/g, '');
+            if (digits.startsWith('0020')) digits = '0' + digits.slice(4);
+            else if (digits.startsWith('20') && digits.length >= 12) digits = '0' + digits.slice(2);
+            else if (digits.length === 10 && digits.startsWith('1')) digits = '0' + digits;
+            return digits;
+        };
+
         const formData = new FormData();
-        formData.append('name', newDoc.name);
-        formData.append('mobile', newDoc.mobile);
+        formData.append('name', String(newDoc.name || '').trim());
+        formData.append('mobile', cleanRegPhone(newDoc.mobile));
         formData.append('specialty', newDoc.specialty);
         formData.append(
     'additional_specialty',
@@ -183,12 +198,13 @@ const periodsArr = ["مساءً", "صباحاً"];
         formData.append('bio', newDoc.bio)
         formData.append('fee', newDoc.fee);
         formData.append('address', newDoc.address);
-        formData.append('personal_mobile', newDoc.personal_mobile);
+        formData.append('personal_mobile', cleanRegPhone(newDoc.personal_mobile));
         formData.append('title', newDoc.title);
         formData.append('city', newDoc.city);
         formData.append('area', newDoc.area);
         formData.append('availability', availabilityString);
-        const finalPassword = newDoc.password.trim() === '' ? '1234' : newDoc.password;
+        const cleanPass = cleanRegDigits(newDoc.password).trim();
+        const finalPassword = cleanPass === '' ? '1234' : cleanPass;
         formData.append('password', finalPassword);
         if (selectedFile) formData.append('image', selectedFile);
 
@@ -7116,80 +7132,139 @@ const handleLogout = async () => {
   </div>
 )}
 
-               {currentUser?.role === 'doctor_check' && (
-    <div style={{ display: 'grid', gap: '10px' }}>
-        <input 
-            placeholder="كود الدكتور (ID)" 
-            style={{...inputStyle, backgroundColor: '#fff9e6'}} 
-            value={currentUser.tempId || ''}
-            onChange={(e) => setCurrentUser({...currentUser, tempId: e.target.value})} 
-        />
-        <input 
-            placeholder="رقم الموبايل المسجل" 
-            style={inputStyle} 
-            value={currentUser.tempMobile || ''}
-            onChange={(e) => setCurrentUser({...currentUser, tempMobile: e.target.value})} 
-        />
-        <input 
-            type="password"
-            placeholder="كلمة المرور" 
-            style={inputStyle} 
-            value={currentUser.tempPassword || ''}
-            onChange={(e) => setCurrentUser({...currentUser, tempPassword: e.target.value})} 
-        />
-        <button 
-            onClick={async () => {
-                try {
-                    const res = await fetch('https://clinic-api-ig3d.onrender.com/api/doctor/login', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            id: currentUser?.tempId || '',
-                            mobile: currentUser?.tempMobile || '',
-                            password: currentUser?.tempPassword || ''
-                        })
-                    });
+              {currentUser?.role === 'doctor_check' && (() => {
+    const cleanInputDigits = (v) =>
+        String(v || '')
+            .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00A0]/g, '')
+            .trim()
+            .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+            .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
 
-                    const data = await res.json();
+    const handleDoctorLoginSubmit = async () => {
+        const cleanId = cleanInputDigits(currentUser?.tempId).replace(/\D/g, '');
+        let cleanMobile = cleanInputDigits(currentUser?.tempMobile).replace(/\D/g, '');
+        if (cleanMobile.startsWith('0020')) cleanMobile = '0' + cleanMobile.slice(4);
+        else if (cleanMobile.startsWith('20') && cleanMobile.length >= 12) cleanMobile = '0' + cleanMobile.slice(2);
+        else if (cleanMobile.length === 10 && cleanMobile.startsWith('1')) cleanMobile = '0' + cleanMobile;
+        const cleanPassword = cleanInputDigits(currentUser?.tempPassword).trim();
 
-                    if (res.ok && data.success && data.doctor) {
-                       const doctorData = { ...data.doctor, role: 'doctor', token: data.token || '' };
+        try {
+            const res = await fetch('https://clinic-api-ig3d.onrender.com/api/doctor/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    id: cleanId,
+                    mobile: cleanMobile,
+                    password: cleanPassword
+                })
+            });
 
-                        localStorage.setItem('saved_doctor_id', data.doctor.id); 
-                        localStorage.setItem('saved_user', JSON.stringify(doctorData)); 
+            const data = await res.json();
 
-                        setCurrentUser(doctorData);
+            if (res.ok && data.success && data.doctor) {
+                const doctorData = { ...data.doctor, role: 'doctor', token: data.token || '' };
 
-                        const savedWebFcmToken = localStorage.getItem('web_fcm_token');
-                        if (savedWebFcmToken) {
-                            saveWebFCMToken(doctorData, savedWebFcmToken);
-                        }
+                localStorage.setItem('saved_doctor_id', data.doctor.id);
+                localStorage.setItem('saved_user', JSON.stringify(doctorData));
 
-                        navigate('/dashboard');
-                        setShowLoginModal(false);
-                    } else {
-                        alert(data?.message || "عذراً، تأكد من (الكود) أو (رقم الموبايل) أو (كلمة المرور)، أو أن الحساب لم يفعل بعد.");
-                    }
-                } catch (err) {
-                    console.error("خطأ تسجيل دخول الطبيب:", err);
-                    alert("⚠️ تعذر الاتصال بالسيرفر، يرجى المحاولة مرة أخرى.");
+                setCurrentUser(doctorData);
+
+                const savedWebFcmToken = localStorage.getItem('web_fcm_token');
+                if (savedWebFcmToken) {
+                    saveWebFCMToken(doctorData, savedWebFcmToken);
                 }
-            }}
-            style={{ 
-                background: '#3498db', 
-                color: '#fff', 
-                border: 'none', 
-                padding: '12px', 
-                borderRadius: '8px', 
-                cursor: 'pointer', 
-                fontWeight: 'bold',
-                marginTop: '5px'
-            }}
-        >
-            دخول لوحة التحكم
-        </button>
-    </div>
-)}
+
+                navigate('/dashboard');
+                setShowLoginModal(false);
+            } else {
+                alert(data?.message || "عذراً، تأكد من (الكود) أو (رقم الموبايل) أو (كلمة المرور)، أو أن الحساب لم يفعل بعد.");
+            }
+        } catch (err) {
+            console.error("خطأ تسجيل دخول الطبيب:", err);
+            alert("⚠️ تعذر الاتصال بالسيرفر، يرجى المحاولة مرة أخرى.");
+        }
+    };
+
+    const handleEnterKey = (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            handleDoctorLoginSubmit();
+        }
+    };
+
+    return (
+        <div style={{ display: 'grid', gap: '10px' }}>
+            <input
+                placeholder="كود الدكتور (ID)"
+                inputMode="numeric"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                style={{...inputStyle, backgroundColor: '#fff9e6'}}
+                value={currentUser.tempId || ''}
+                onChange={(e) => setCurrentUser({...currentUser, tempId: e.target.value})}
+                onKeyDown={handleEnterKey}
+            />
+            <input
+                placeholder="رقم الموبايل المسجل"
+                inputMode="tel"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                style={inputStyle}
+                value={currentUser.tempMobile || ''}
+                onChange={(e) => setCurrentUser({...currentUser, tempMobile: e.target.value})}
+                onKeyDown={handleEnterKey}
+            />
+            <div style={{ position: 'relative' }}>
+                <input
+                    type={currentUser.showPass ? 'text' : 'password'}
+                    placeholder="كلمة المرور"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    style={{...inputStyle, paddingLeft: '42px'}}
+                    value={currentUser.tempPassword || ''}
+                    onChange={(e) => setCurrentUser({...currentUser, tempPassword: e.target.value})}
+                    onKeyDown={handleEnterKey}
+                />
+                <button
+                    type="button"
+                    onClick={() => setCurrentUser({...currentUser, showPass: !currentUser.showPass})}
+                    style={{
+                        position: 'absolute',
+                        left: '10px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontSize: '16px',
+                        padding: 0
+                    }}
+                    title={currentUser.showPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                    {currentUser.showPass ? '🙈' : '👁️'}
+                </button>
+            </div>
+            <button
+                onClick={handleDoctorLoginSubmit}
+                style={{
+                    background: '#3498db',
+                    color: '#fff',
+                    border: 'none',
+                    padding: '12px',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    fontWeight: 'bold',
+                    marginTop: '5px'
+                }}
+            >
+                دخول لوحة التحكم
+            </button>
+        </div>
+    );
+})()}
                <button 
   onClick={() => { 
     setShowLoginModal(false); 
