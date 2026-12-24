@@ -101,9 +101,31 @@ const buildDoctorCanonicalPath = (doc, fallbackId) => {
 };
 
 export const DirectBooking = () => {
-  // 1. كل الـ States الأصلية
-  const [doctor, setDoctor] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // 1. كل الـ States الأصلية (مع القراءة الفورية من SSR إن تطابق رقم الطبيب)
+  const [doctor, setDoctor] = useState(() => {
+    try {
+      if (typeof window !== 'undefined' && window.__INITIAL_DOCTOR__) {
+        const pathPart = String(window.location.pathname || '').split('/dr/')[1] || '';
+        const pathDocId = decodeURIComponent(pathPart).split('-')[0];
+        if (pathDocId && String(window.__INITIAL_DOCTOR__.id) === String(pathDocId)) {
+          return window.__INITIAL_DOCTOR__;
+        }
+      }
+    } catch {}
+    return null;
+  });
+  const [loading, setLoading] = useState(() => {
+    try {
+      if (typeof window !== 'undefined' && window.__INITIAL_DOCTOR__) {
+        const pathPart = String(window.location.pathname || '').split('/dr/')[1] || '';
+        const pathDocId = decodeURIComponent(pathPart).split('-')[0];
+        if (pathDocId && String(window.__INITIAL_DOCTOR__.id) === String(pathDocId)) {
+          return false;
+        }
+      }
+    } catch {}
+    return true;
+  });
   const [showModal, setShowModal] = useState(false);
   const [showTicket, setShowTicket] = useState(false);
   const [patientData, setPatientData] = useState({ name: '', mobile: '' });
@@ -201,11 +223,17 @@ export const DirectBooking = () => {
   }, [doctor, location.pathname, id, navigate]);
 
   // 3. جلب بيانات الطبيب من الـ API مع إعادة محاولة مرة واحدة دون بيانات مزيفة
-  useEffect(() => {
+useEffect(() => {
     if (!id) return;
     let isCancelled = false;
-    setLoading(true);
-    setDoctor(null);
+    const hasMatchingSsr =
+      typeof window !== 'undefined' &&
+      window.__INITIAL_DOCTOR__ &&
+      String(window.__INITIAL_DOCTOR__.id) === String(id);
+    if (!hasMatchingSsr) {
+      setLoading(true);
+      setDoctor(null);
+    }
     const apiUrl = `https://clinic-api-ig3d.onrender.com/doctor-direct/${id}`;
 
     const fetchDoctor = (attempt = 1) => {

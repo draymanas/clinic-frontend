@@ -119,8 +119,26 @@
 
   </head>
 
-  <body>
+ <body>
     <noscript>تحتاج إلى تفعيل JavaScript لتشغيل هذا التطبيق.</noscript>
     <div id="root"></div>
+    <script>
+      (function () {
+        try {
+          if (document.querySelector('link[rel="canonical"]')) return;
+          var robots = document.querySelector('meta[name="robots"]');
+          if (robots && /noindex/i.test(robots.getAttribute('content') || '')) return;
+
+          var path = window.location.pathname || '/';
+          if (/^\/(admin|dashboard|accounting|notification|d|s|a)(\/|$)/i.test(path)) return;
+
+          var cleanPath = path === '/' ? '/' : path.replace(/\/+$/, '');
+          var link = document.createElement('link');
+          link.setAttribute('rel', 'canonical');
+          link.setAttribute('href', 'https://www.doctoreg.online' + cleanPath);
+          document.head.appendChild(link);
+        } catch (e) {}
+      })();
+    </script>
   </body>
 </html>
