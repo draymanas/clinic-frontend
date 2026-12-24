@@ -1049,6 +1049,73 @@ const homePageStyles = `
             grid-template-columns: 1fr 1fr;
         }
     }
+
+    /* =========================
+       FOOTER
+    ========================= */
+
+    .doctor-footer {
+        background: #0f172a;
+        color: #cbd5e1;
+        margin-top: 40px;
+        padding: 32px 20px 24px;
+        direction: rtl;
+        text-align: center;
+        border-top: 3px solid #0284c7;
+    }
+
+    .doctor-footer-inner {
+        max-width: 1100px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .doctor-footer-brand {
+        font-size: 20px;
+        font-weight: 800;
+        color: #ffffff;
+    }
+
+    .doctor-footer-desc {
+        margin: 0;
+        font-size: 14px;
+        color: #94a3b8;
+        max-width: 560px;
+        line-height: 1.7;
+    }
+
+    .doctor-footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 12px 28px;
+        margin: 4px 0;
+    }
+
+    .doctor-footer-link {
+        color: #e2e8f0;
+        text-decoration: none;
+        font-size: 15px;
+        font-weight: 700;
+        transition: color 0.2s ease;
+    }
+
+    .doctor-footer-link:hover {
+        color: #38bdf8;
+    }
+
+    .doctor-footer-copy {
+        width: 100%;
+        border-top: 1px solid #1e293b;
+        padding-top: 14px;
+        margin-top: 4px;
+        font-size: 13px;
+        color: #64748b;
+    }
 `;
 
 function HomePage() {
@@ -1656,6 +1723,26 @@ return (
                 </div>
 
             </section>
+
+            {/* ==============================
+                FOOTER
+            ============================== */}
+            <footer className="doctor-footer">
+                <div className="doctor-footer-inner">
+                    <div className="doctor-footer-brand">دكتور EG</div>
+                    <p className="doctor-footer-desc">
+                        منصتك الطبية لحجز أفضل الأطباء والاستشاريين في جميع محافظات مصر أونلاين مجاناً.
+                    </p>
+                    <nav className="doctor-footer-links" aria-label="روابط سريعة">
+                        <Link to="/about" className="doctor-footer-link">من نحن</Link>
+                        <Link to="/contact" className="doctor-footer-link">اتصل بنا</Link>
+                        <Link to="/privacy-policy" className="doctor-footer-link">سياسة الخصوصية</Link>
+                    </nav>
+                    <div className="doctor-footer-copy">
+                        © {new Date().getFullYear()} دكتور EG — جميع الحقوق محفوظة
+                    </div>
+                </div>
+            </footer>
 
         </div>
     </>
