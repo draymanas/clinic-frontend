@@ -174,68 +174,134 @@ const [articles, setArticles] = useState([]);
           </button>
         </div>
       ) : (
-        <div style={{
+       <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-          gap: '25px'
+          gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+          gap: '24px',
+          alignItems: 'stretch'
         }}>
           {filteredArticles.map(article => (
             <article key={article.id} style={{
-              background: '#fff',
-              borderRadius: '15px',
+              background: '#ffffff',
+              borderRadius: '16px',
               overflow: 'hidden',
-              boxShadow: '0 4px 15px rgba(0,0,0,0.08)'
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 4px 15px rgba(15, 23, 42, 0.06)',
+              display: 'flex',
+              flexDirection: 'column',
+              height: '100%'
             }}>
-             {article.image_url && (
-  <Link
-    to={`/medical-articles/${encodeURIComponent(article.slug)}`}
-    style={{
-      display: 'block',
-      textDecoration: 'none'
-    }}
-  >
-    <img
-      src={article.image_url}
-      alt={article.title}
-      style={{
-        display: 'block',
-        width: '100%',
-        height: '200px',
-        objectFit: 'cover',
-        cursor: 'pointer'
-      }}
-    />
-  </Link>
-)}
+              {article.image_url ? (
+                <Link
+                  to={`/medical-articles/${encodeURIComponent(article.slug)}`}
+                  style={{
+                    display: 'block',
+                    textDecoration: 'none',
+                    width: '100%',
+                    aspectRatio: '16 / 10',
+                    background: '#f8fafc',
+                    borderBottom: '1px solid #f1f5f9',
+                    overflow: 'hidden',
+                    flexShrink: 0
+                  }}
+                >
+                  <img
+                    src={article.image_url}
+                    alt={article.title}
+                    loading="lazy"
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'contain',
+                      cursor: 'pointer'
+                    }}
+                  />
+                </Link>
+              ) : (
+                <div style={{
+                  width: '100%',
+                  aspectRatio: '16 / 10',
+                  background: 'linear-gradient(135deg, #e0f2fe, #f8fafc)',
+                  borderBottom: '1px solid #f1f5f9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '36px',
+                  flexShrink: 0
+                }}>
+                  📰
+                </div>
+              )}
 
-              <div style={{ padding: '22px' }}>
-                <span style={{ color: '#0284c7' }}>
+              <div style={{
+                padding: '18px 20px 20px',
+                display: 'flex',
+                flexDirection: 'column',
+                flex: 1
+              }}>
+                <span
+                  title={article.specialty || ''}
+                  style={{
+                    display: 'block',
+                    color: '#0284c7',
+                    fontSize: '13px',
+                    fontWeight: '700',
+                    marginBottom: '8px',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}
+                >
                   {article.specialty}
                 </span>
 
-                <h2 style={{ fontSize: '20px' }}>
-  <Link
-    to={`/medical-articles/${encodeURIComponent(article.slug)}`}
-    style={{
-      color: '#0f172a',
-      textDecoration: 'none',
-      cursor: 'pointer'
-    }}
-  >
-    {article.title}
-  </Link>
-</h2>
+                <h2 style={{
+                  fontSize: '18px',
+                  lineHeight: '1.55',
+                  margin: '0 0 10px 0',
+                  minHeight: '56px',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden'
+                }}>
+                  <Link
+                    to={`/medical-articles/${encodeURIComponent(article.slug)}`}
+                    style={{
+                      color: '#0f172a',
+                      textDecoration: 'none',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {article.title}
+                  </Link>
+                </h2>
 
-                <p style={{ color: '#64748b' }}>
+                <p style={{
+                  color: '#64748b',
+                  fontSize: '14px',
+                  lineHeight: '1.7',
+                  margin: '0 0 16px 0',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 3,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden'
+                }}>
                   {article.summary}
                 </p>
 
                 <Link
-                  to={`/medical-articles/${article.slug}`}
+                  to={`/medical-articles/${encodeURIComponent(article.slug)}`}
                   style={{
+                    marginTop: 'auto',
+                    paddingTop: '12px',
+                    borderTop: '1px solid #f1f5f9',
                     color: '#0284c7',
                     fontWeight: 'bold',
-                    textDecoration: 'none'
+                    fontSize: '14px',
+                    textDecoration: 'none',
+                    display: 'inline-block'
                   }}
                 >
                   اقرأ المقال ←

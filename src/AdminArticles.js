@@ -6,6 +6,14 @@ export default function AdminArticles({ adminToken }) {
 const [loadingArticles, setLoadingArticles] = useState(true);
     const [selectedImage, setSelectedImage] = useState(null);
     const [imagePreview, setImagePreview] = useState('');
+    const [fbStatus, setFbStatus] = useState(null);
+    const [fbArticle, setFbArticle] = useState(null);
+    const [fbTarget, setFbTarget] = useState('doctoreg');
+    const [fbMessage, setFbMessage] = useState('');
+    const [fbScheduleAt, setFbScheduleAt] = useState('');
+    const [fbIncludeImage, setFbIncludeImage] = useState(true);
+    const [fbSubmitting, setFbSubmitting] = useState(false);
+    const [fbFeedback, setFbFeedback] = useState('');
 
 useEffect(() => {
   if (!selectedImage) {
@@ -71,6 +79,110 @@ useEffect(() => {
 
   fetchArticles();
 }, [adminToken]);
+
+useEffect(() => {
+  if (!adminToken) return;
+
+  let cancelled = false;
+  fetch('https://clinic-api-ig3d.onrender.com/api/admin/facebook/status', {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  })
+    .then(res => (res.ok ? res.json() : null))
+    .then(data => {
+      if (!cancelled && data?.success) setFbStatus(data);
+    })
+    .catch(() => {});
+
+  return () => {
+    cancelled = true;
+  };
+}, [adminToken]);
+
+const buildDefaultFbMessage = (item, target) => {
+  const articleUrl = `https://www.doctoreg.online/medical-articles/${encodeURIComponent(item.slug)}`;
+  const bookingUrl = target === 'clinic'
+    ? 'https://www.doctoreg.online/d/ayman'
+    : (item.specialty
+        ? `https://www.doctoreg.online/doctors/${encodeURIComponent(item.specialty.trim().replace(/\s+/g, '-'))}`
+        : 'https://www.doctoreg.online/doctors');
+  const tag = item.specialty ? ` #${item.specialty.trim().replace(/\s+/g, '_')}` : '';
+
+  return [
+    `🩺 ${item.title}`,
+    '',
+    item.summary ? `${item.summary}\n` : '',
+    `📖 اقرأ المقال كاملًا من هنا:\n${articleUrl}`,
+    '',
+    target === 'clinic'
+      ? `📅 لحجز كشف مع د. أيمن عجيب:\n${bookingUrl}`
+      : `👨‍⚕️ لحجز موعد مع طبيب متخصص:\n${bookingUrl}`,
+    '',
+    `#دكتور_EG #صحتك_أهم #معلومات_طبية${tag}`,
+    '',
+    '⚠️ هذا المحتوى للتوعية الصحية فقط ولا يغني عن استشارة الطبيب المختص.'
+  ].filter(Boolean).join('\n');
+};
+
+const openFacebookPanel = (item) => {
+  const defaultTarget = item.article_type === 'neuro' ? 'clinic' : 'doctoreg';
+  setFbArticle(item);
+  setFbTarget(defaultTarget);
+  setFbMessage(buildDefaultFbMessage(item, defaultTarget));
+  setFbScheduleAt('');
+  setFbIncludeImage(Boolean(item.image_url));
+  setFbFeedback('');
+};
+
+const handleFacebookPublish = async (dryRun = false) => {
+  if (!fbArticle) return;
+  if (!fbMessage.trim()) {
+    setFbFeedback('⚠️ يرجى كتابة نص المنشور أولًا');
+    return;
+  }
+
+  setFbSubmitting(true);
+  setFbFeedback('');
+  try {
+    const scheduledIso = fbScheduleAt
+      ? new Date(fbScheduleAt).toISOString()
+      : null;
+
+    const response = await fetch(
+      `https://clinic-api-ig3d.onrender.com/api/admin/facebook/publish-article/${fbArticle.id}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({
+          target: fbTarget,
+          custom_message: fbMessage.trim(),
+          scheduled_publish_time: scheduledIso,
+          include_image: fbIncludeImage,
+          dry_run: dryRun
+        })
+      }
+    );
+
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'فشل إرسال المنشور لفيسبوك');
+    }
+
+    if (dryRun) {
+      setFbFeedback(`✅ تجربة المعاينة نجحت (${data.result.mode === 'scheduled' ? 'مجدول' : 'فوري'} — لم يُنشر فعليًا).`);
+    } else if (data.result.mode === 'scheduled') {
+      setFbFeedback(`✅ تمت الجدولة بنجاح! (رقم المنشور: ${data.result.fb_post_id || 'تم'})`);
+    } else {
+      setFbFeedback(`✅ تم النشر على فيسبوك بنجاح! (رقم المنشور: ${data.result.fb_post_id || 'تم'})`);
+    }
+  } catch (err) {
+    setFbFeedback(`❌ ${err.message}`);
+  } finally {
+    setFbSubmitting(false);
+  }
+};
 
 
 const handleDeleteArticle = async (item) => {
@@ -258,6 +370,36 @@ setEditingId(null);
       <p style={{ color: '#64748b' }}>
         إنشاء المقالات الطبية وتجهيزها للنشر على دكتور EG
       </p>
+
+      {fbStatus?.pages && (
+        <div style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '10px',
+          marginBottom: '18px'
+        }}>
+          <span style={{
+            padding: '6px 14px',
+            borderRadius: '999px',
+            fontSize: '13px',
+            fontWeight: 'bold',
+            background: fbStatus.pages.doctoreg?.configured ? '#dcfce7' : '#fef9c3',
+            color: fbStatus.pages.doctoreg?.configured ? '#166534' : '#854d0e'
+          }}>
+            {fbStatus.pages.doctoreg?.configured ? '✅' : '⚠️'} صفحة دكتور EG: {fbStatus.pages.doctoreg?.configured ? 'مربوطة' : 'تحتاج إضافة مفاتيح فيسبوك بالسيرفر'}
+          </span>
+          <span style={{
+            padding: '6px 14px',
+            borderRadius: '999px',
+            fontSize: '13px',
+            fontWeight: 'bold',
+            background: fbStatus.pages.clinic?.configured ? '#dcfce7' : '#fef9c3',
+            color: fbStatus.pages.clinic?.configured ? '#166534' : '#854d0e'
+          }}>
+            {fbStatus.pages.clinic?.configured ? '✅' : '⚠️'} صفحة العيادة: {fbStatus.pages.clinic?.configured ? 'مربوطة' : 'تحتاج إضافة مفاتيح فيسبوك بالسيرفر'}
+          </span>
+        </div>
+      )}
 
       <div style={{
         background: 'white',
@@ -637,6 +779,22 @@ setEditingId(null);
 
           <button
             type="button"
+            onClick={() => openFacebookPanel(item)}
+            style={{
+              background: '#1877f2',
+              color: '#fff',
+              border: 'none',
+              padding: '8px 14px',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              marginRight: '10px'
+            }}
+          >
+            📢 فيسبوك
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleDeleteArticle(item)}
             style={{
               background: '#dc2626',
@@ -659,6 +817,125 @@ setEditingId(null);
     </div>
   )}
 </div>
+
+{fbArticle && (
+  <div style={{
+    background: '#eff6ff',
+    border: '2px solid #93c5fd',
+    borderRadius: '14px',
+    padding: '22px',
+    marginBottom: '25px'
+  }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+      <h3 style={{ margin: 0, color: '#0f172a' }}>📢 نشر / جدولة على فيسبوك: {fbArticle.title}</h3>
+      <button
+        type="button"
+        onClick={() => setFbArticle(null)}
+        style={{ background: '#e2e8f0', border: 'none', borderRadius: '8px', padding: '6px 12px', cursor: 'pointer' }}
+      >
+        إغلاق
+      </button>
+    </div>
+
+    <div style={{ display: 'grid', gap: '14px' }}>
+      <label>
+        <strong>اختر الصفحة المستهدفة</strong>
+        <select
+          style={fieldStyle}
+          value={fbTarget}
+          onChange={e => {
+            const next = e.target.value;
+            setFbTarget(next);
+            setFbMessage(buildDefaultFbMessage(fbArticle, next));
+          }}
+        >
+          <option value="doctoreg">صفحة موقع دكتور EG</option>
+          <option value="clinic">صفحة عيادة د. أيمن عجيب</option>
+        </select>
+      </label>
+
+      <label>
+        <strong>نص المنشور (قابل للتعديل)</strong>
+        <textarea
+          rows={9}
+          style={fieldStyle}
+          value={fbMessage}
+          onChange={e => setFbMessage(e.target.value)}
+        />
+      </label>
+
+      <label>
+        <strong>موعد الجدولة (اختياري — اتركه فارغًا للنشر الفوري)</strong>
+        <input
+          type="datetime-local"
+          style={fieldStyle}
+          value={fbScheduleAt}
+          onChange={e => setFbScheduleAt(e.target.value)}
+        />
+      </label>
+
+      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+        <input
+          type="checkbox"
+          checked={fbIncludeImage}
+          disabled={!fbArticle.image_url}
+          onChange={e => setFbIncludeImage(e.target.checked)}
+        />
+        إرفاق صورة المقال {!fbArticle.image_url ? '(لا توجد صورة مرفوعة لهذا المقال بعد)' : ''}
+      </label>
+
+      {fbFeedback && (
+        <div style={{
+          padding: '12px',
+          borderRadius: '10px',
+          background: fbFeedback.startsWith('✅') ? '#dcfce7' : '#fee2e2',
+          color: fbFeedback.startsWith('✅') ? '#166534' : '#991b1b',
+          fontWeight: 'bold'
+        }}>
+          {fbFeedback}
+        </div>
+      )}
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+        <button
+          type="button"
+          disabled={fbSubmitting}
+          onClick={() => handleFacebookPublish(true)}
+          style={{
+            background: '#475569',
+            color: '#fff',
+            border: 'none',
+            padding: '12px 18px',
+            borderRadius: '10px',
+            fontWeight: 'bold',
+            cursor: 'pointer'
+          }}
+        >
+          🧪 اختبار بدون نشر
+        </button>
+
+        <button
+          type="button"
+          disabled={fbSubmitting}
+          onClick={() => handleFacebookPublish(false)}
+          style={{
+            background: '#1877f2',
+            color: '#fff',
+            border: 'none',
+            padding: '12px 22px',
+            borderRadius: '10px',
+            fontWeight: 'bold',
+            cursor: 'pointer'
+          }}
+        >
+          {fbSubmitting
+            ? 'جاري الإرسال...'
+            : (fbScheduleAt ? '🗓️ جدولة المنشور الآن' : '🚀 نشر فوري على فيسبوك')}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }
