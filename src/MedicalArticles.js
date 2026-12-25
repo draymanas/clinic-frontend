@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-
+import AdSenseUnit from './AdSenseUnit';
 export default function MedicalArticles() {
 const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -127,6 +127,14 @@ const [articles, setArticles] = useState([]);
             </div>
           )}
         </div>
+      )}
+
+      {!loading && filteredArticles.length > 0 && (
+        <AdSenseUnit
+          slot="6758833972"
+          adKey="articles-index"
+          style={{ margin: '0 auto 28px auto', maxWidth: '970px' }}
+        />
       )}
 
      {loading ? (

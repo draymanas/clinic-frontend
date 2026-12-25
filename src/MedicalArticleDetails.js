@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
-
+import AdSenseUnit from './AdSenseUnit';
 const API_URL = 'https://clinic-api-ig3d.onrender.com';
 
 export default function MedicalArticleDetails({ adminToken = null }) {
@@ -565,8 +565,18 @@ const renderContentBlock = (block, index) => {
 
 
             <section style={{ marginTop: '30px' }}>
-              {contentBlocks.map(renderContentBlock)}
+              {contentBlocks.map((block, index) => (
+                <React.Fragment key={index}>
+                  {renderContentBlock(block, index)}
+                  {index === 2 && contentBlocks.length >= 5 && (
+                    <AdSenseUnit slot="6758833972" adKey={`mid-${slug}`} />
+                  )}
+                </React.Fragment>
+              ))}
             </section>
+
+            {/* إعلان أسفل نص المقال */}
+            <AdSenseUnit slot="6758833972" adKey={`bottom-${slug}`} />
 
 {/* 🩺 عرض أطباء التخصصات المرتبطة بالمقال */}
 {Array.isArray(article.related_specialties) &&
