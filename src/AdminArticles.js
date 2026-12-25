@@ -12,8 +12,15 @@ const [loadingArticles, setLoadingArticles] = useState(true);
     const [fbMessage, setFbMessage] = useState('');
     const [fbScheduleAt, setFbScheduleAt] = useState('');
     const [fbIncludeImage, setFbIncludeImage] = useState(true);
+    const [fbPostMode, setFbPostMode] = useState('photo');
     const [fbSubmitting, setFbSubmitting] = useState(false);
     const [fbFeedback, setFbFeedback] = useState('');
+    const [fbAutoStatus, setFbAutoStatus] = useState(null);
+    const [fbAutoBusy, setFbAutoBusy] = useState(false);
+    const [fbAutoFeedback, setFbAutoFeedback] = useState('');
+    const [fbClinicAutoStatus, setFbClinicAutoStatus] = useState(null);
+    const [fbClinicAutoBusy, setFbClinicAutoBusy] = useState(false);
+    const [fbClinicAutoFeedback, setFbClinicAutoFeedback] = useState('');
 
 useEffect(() => {
   if (!selectedImage) {
@@ -80,6 +87,36 @@ useEffect(() => {
   fetchArticles();
 }, [adminToken]);
 
+const fetchFbAutoStatus = async () => {
+  if (!adminToken) return;
+  try {
+    const res = await fetch(
+      'https://clinic-api-ig3d.onrender.com/api/admin/facebook/auto-publish/status',
+      { headers: { Authorization: `Bearer ${adminToken}` } }
+    );
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.success) setFbAutoStatus(data);
+  } catch {
+    // ignore background status fetch failure
+  }
+};
+
+const fetchFbClinicAutoStatus = async () => {
+  if (!adminToken) return;
+  try {
+    const res = await fetch(
+      'https://clinic-api-ig3d.onrender.com/api/admin/facebook/clinic-auto-publish/status',
+      { headers: { Authorization: `Bearer ${adminToken}` } }
+    );
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.success) setFbClinicAutoStatus(data);
+  } catch {
+    // ignore background status fetch failure
+  }
+};
+
 useEffect(() => {
   if (!adminToken) return;
 
@@ -93,10 +130,92 @@ useEffect(() => {
     })
     .catch(() => {});
 
+  fetchFbAutoStatus();
+  fetchFbClinicAutoStatus();
+
   return () => {
     cancelled = true;
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [adminToken]);
+
+const handleRunClinicAutoPublish = async (dryRun = true) => {
+  if (!dryRun) {
+    const ok = window.confirm('هل تريد نشر المنشور التالي الآن فعليًا على صفحة عيادة د. أيمن عجيب؟');
+    if (!ok) return;
+  }
+
+  setFbClinicAutoBusy(true);
+  setFbClinicAutoFeedback('');
+  try {
+    const res = await fetch(
+      'https://clinic-api-ig3d.onrender.com/api/admin/facebook/clinic-auto-publish/run-now',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ dry_run: dryRun, force: true })
+      }
+    );
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'فشل تشغيل النشر التلقائي للعيادة');
+    }
+    if (data.skipped) {
+      setFbClinicAutoFeedback(`⚠️ تم التخطي: ${data.reason}`);
+    } else if (dryRun) {
+      setFbClinicAutoFeedback(`✅ معاينة المنشور التالي: "${data.title}" (${data.kind === 'neuro_article' ? 'مقال مخ وأعصاب' : 'بوست توعوي للعيادة'}) — لم يُنشر فعليًا.`);
+    } else {
+      setFbClinicAutoFeedback(`✅ تم النشر على صفحة العيادة: "${data.title}"!`);
+      await fetchFbClinicAutoStatus();
+    }
+  } catch (err) {
+    setFbClinicAutoFeedback(`❌ ${err.message}`);
+  } finally {
+    setFbClinicAutoBusy(false);
+  }
+};
+
+const handleRunAutoPublish = async (dryRun = true) => {
+  if (!dryRun) {
+    const ok = window.confirm('هل تريد نشر المقال التالي في الدور الآن فعليًا على صفحة فيسبوك دكتور EG؟');
+    if (!ok) return;
+  }
+
+  setFbAutoBusy(true);
+  setFbAutoFeedback('');
+  try {
+    const res = await fetch(
+      'https://clinic-api-ig3d.onrender.com/api/admin/facebook/auto-publish/run-now',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({ dry_run: dryRun, force: true })
+      }
+    );
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'فشل تشغيل النشر التلقائي');
+    }
+    if (data.skipped) {
+      setFbAutoFeedback(`⚠️ تم التخطي: ${data.reason}`);
+    } else if (dryRun) {
+      setFbAutoFeedback(`✅ معاينة المقال التالي: "${data.article?.title}" (لم يُنشر فعليًا).`);
+    } else {
+      setFbAutoFeedback(`✅ تم نشر المقال "${data.article?.title}" على صفحة دكتور EG!`);
+      await fetchFbAutoStatus();
+    }
+  } catch (err) {
+    setFbAutoFeedback(`❌ ${err.message}`);
+  } finally {
+    setFbAutoBusy(false);
+  }
+};
 
 const buildDefaultFbMessage = (item, target) => {
   const articleUrl = `https://www.doctoreg.online/medical-articles/${encodeURIComponent(item.slug)}`;
@@ -130,6 +249,7 @@ const openFacebookPanel = (item) => {
   setFbMessage(buildDefaultFbMessage(item, defaultTarget));
   setFbScheduleAt('');
   setFbIncludeImage(Boolean(item.image_url));
+  setFbPostMode(item.image_url ? 'photo' : 'link');
   setFbFeedback('');
 };
 
@@ -160,6 +280,7 @@ const handleFacebookPublish = async (dryRun = false) => {
           custom_message: fbMessage.trim(),
           scheduled_publish_time: scheduledIso,
           include_image: fbIncludeImage,
+          post_mode: fbPostMode,
           dry_run: dryRun
         })
       }
@@ -176,6 +297,8 @@ const handleFacebookPublish = async (dryRun = false) => {
       setFbFeedback(`✅ تمت الجدولة بنجاح! (رقم المنشور: ${data.result.fb_post_id || 'تم'})`);
     } else {
       setFbFeedback(`✅ تم النشر على فيسبوك بنجاح! (رقم المنشور: ${data.result.fb_post_id || 'تم'})`);
+      if (fbTarget === 'doctoreg') fetchFbAutoStatus();
+      if (fbTarget === 'clinic') fetchFbClinicAutoStatus();
     }
   } catch (err) {
     setFbFeedback(`❌ ${err.message}`);
@@ -398,6 +521,171 @@ setEditingId(null);
           }}>
             {fbStatus.pages.clinic?.configured ? '✅' : '⚠️'} صفحة العيادة: {fbStatus.pages.clinic?.configured ? 'مربوطة' : 'تحتاج إضافة مفاتيح فيسبوك بالسيرفر'}
           </span>
+        </div>
+      )}
+
+      {fbAutoStatus && (
+        <div style={{
+          background: '#f0f9ff',
+          border: '1px solid #bae6fd',
+          borderRadius: '14px',
+          padding: '16px 20px',
+          marginBottom: '20px',
+          display: 'grid',
+          gap: '10px'
+        }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+            <strong style={{ color: '#0369a1' }}>🤖 النشر التلقائي لفيسبوك (صفحة دكتور EG — يوم بعد يوم الساعة 8 م)</strong>
+            <span style={{ fontSize: '13px', color: '#475569' }}>
+              إجمالي المنشور على الموقع: <strong>{fbAutoStatus.counts?.total_published ?? 0}</strong> | لم يُنشر بعد على فيسبوك: <strong>{fbAutoStatus.counts?.never_posted_count ?? 0}</strong>
+            </span>
+          </div>
+
+          <div style={{ fontSize: '14px', color: '#334155', lineHeight: '1.8' }}>
+            <div>
+              <strong>آخر نشر تلقائي:</strong>{' '}
+              {fbAutoStatus.last_run_at
+                ? new Date(fbAutoStatus.last_run_at).toLocaleString('ar-EG')
+                : 'لم يبدأ بعد'}
+            </div>
+            <div>
+              <strong>المقال التالي في الدور:</strong>{' '}
+              {fbAutoStatus.next_article?.title || 'لا توجد مقالات منشورة متاحة حاليًا'}
+            </div>
+          </div>
+
+          {fbAutoFeedback && (
+            <div style={{
+              padding: '10px 12px',
+              borderRadius: '8px',
+              fontSize: '14px',
+              fontWeight: 'bold',
+              background: fbAutoFeedback.startsWith('✅') ? '#dcfce7' : fbAutoFeedback.startsWith('⚠️') ? '#fef9c3' : '#fee2e2',
+              color: fbAutoFeedback.startsWith('✅') ? '#166534' : fbAutoFeedback.startsWith('⚠️') ? '#854d0e' : '#991b1b'
+            }}>
+              {fbAutoFeedback}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+            <button
+              type="button"
+              disabled={fbAutoBusy}
+              onClick={() => handleRunAutoPublish(true)}
+              style={{
+                background: '#475569',
+                color: '#fff',
+                border: 'none',
+                padding: '9px 15px',
+                borderRadius: '8px',
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
+            >
+              🧪 معاينة المقال التالي
+            </button>
+            <button
+              type="button"
+              disabled={fbAutoBusy || !fbAutoStatus.configured}
+              onClick={() => handleRunAutoPublish(false)}
+              style={{
+                background: fbAutoStatus.configured ? '#0284c7' : '#94a3b8',
+                color: '#fff',
+                border: 'none',
+                padding: '9px 16px',
+                borderRadius: '8px',
+                fontWeight: 'bold',
+                cursor: fbAutoStatus.configured ? 'pointer' : 'not-allowed'
+              }}
+            >
+              {fbAutoBusy ? 'جاري التنفيذ...' : '🚀 نشر المقال التالي الآن'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {fbClinicAutoStatus && (
+        <div style={{
+          background: '#f5f3ff',
+          border: '1px solid #ddd6fe',
+          borderRadius: '14px',
+          padding: '16px 20px',
+          marginBottom: '20px',
+          display: 'grid',
+          gap: '10px'
+        }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+            <strong style={{ color: '#5b21b6' }}>
+              🏥 النشر التلقائي لصفحة العيادة (د. أيمن عجيب — كل {fbClinicAutoStatus.interval_days ?? 2} يوم الساعة {fbClinicAutoStatus.cairo_hour ?? 21}:00)
+            </strong>
+            <span style={{ fontSize: '13px', color: '#475569' }}>
+              مقالات مخ وأعصاب: <strong>{fbClinicAutoStatus.counts?.neuro_never_posted ?? 0}/{fbClinicAutoStatus.counts?.neuro_total ?? 0}</strong> جديدة |
+              بوستات العيادة: <strong>{fbClinicAutoStatus.counts?.clinic_tips_never_posted ?? 0}/{fbClinicAutoStatus.counts?.clinic_tips_total ?? 0}</strong> جديدة
+            </span>
+          </div>
+
+          <div style={{ fontSize: '14px', color: '#334155', lineHeight: '1.8' }}>
+            <div>
+              <strong>آخر نشر تلقائي للعيادة:</strong>{' '}
+              {fbClinicAutoStatus.last_run_at
+                ? new Date(fbClinicAutoStatus.last_run_at).toLocaleString('ar-EG')
+                : 'لم يبدأ بعد'}
+            </div>
+            <div>
+              <strong>المنشور التالي في الدور:</strong>{' '}
+              {fbClinicAutoStatus.next_item
+                ? `${fbClinicAutoStatus.next_item.title} (${fbClinicAutoStatus.next_item.kind === 'neuro_article' ? 'مقال مخ وأعصاب' : 'بوست توعوي للعيادة'})`
+                : 'لا يوجد محتوى متاح حاليًا'}
+            </div>
+          </div>
+
+          {fbClinicAutoFeedback && (
+            <div style={{
+              padding: '10px 12px',
+              borderRadius: '8px',
+              fontSize: '14px',
+              fontWeight: 'bold',
+              background: fbClinicAutoFeedback.startsWith('✅') ? '#dcfce7' : fbClinicAutoFeedback.startsWith('⚠️') ? '#fef9c3' : '#fee2e2',
+              color: fbClinicAutoFeedback.startsWith('✅') ? '#166534' : fbClinicAutoFeedback.startsWith('⚠️') ? '#854d0e' : '#991b1b'
+            }}>
+              {fbClinicAutoFeedback}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+            <button
+              type="button"
+              disabled={fbClinicAutoBusy}
+              onClick={() => handleRunClinicAutoPublish(true)}
+              style={{
+                background: '#475569',
+                color: '#fff',
+                border: 'none',
+                padding: '9px 15px',
+                borderRadius: '8px',
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
+            >
+              🧪 معاينة المنشور التالي
+            </button>
+            <button
+              type="button"
+              disabled={fbClinicAutoBusy || !fbClinicAutoStatus.configured}
+              onClick={() => handleRunClinicAutoPublish(false)}
+              style={{
+                background: fbClinicAutoStatus.configured ? '#6d28d9' : '#94a3b8',
+                color: '#fff',
+                border: 'none',
+                padding: '9px 16px',
+                borderRadius: '8px',
+                fontWeight: 'bold',
+                cursor: fbClinicAutoStatus.configured ? 'pointer' : 'not-allowed'
+              }}
+            >
+              {fbClinicAutoBusy ? 'جاري التنفيذ...' : '🚀 نشر للعيادة الآن'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -874,15 +1162,42 @@ setEditingId(null);
         />
       </label>
 
-      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-        <input
-          type="checkbox"
-          checked={fbIncludeImage}
-          disabled={!fbArticle.image_url}
-          onChange={e => setFbIncludeImage(e.target.checked)}
-        />
-        إرفاق صورة المقال {!fbArticle.image_url ? '(لا توجد صورة مرفوعة لهذا المقال بعد)' : ''}
+      {fbArticle.status !== 'published' && (
+        <div style={{
+          padding: '10px 14px',
+          borderRadius: '10px',
+          background: '#fef9c3',
+          color: '#854d0e',
+          fontWeight: 'bold',
+          fontSize: '14px'
+        }}>
+          ⚠️ هذا المقال ما زال مسودة (draft)؛ يمكنك تشغيل الاختبار فقط، وللنشر الفعلي يجب نشر المقال على الموقع أولًا.
+        </div>
+      )}
+
+      <label>
+        <strong>شكل المنشور على فيسبوك</strong>
+        <select
+          style={fieldStyle}
+          value={fbPostMode}
+          onChange={e => setFbPostMode(e.target.value)}
+        >
+          <option value="photo">صورة كبيرة + رابط المقال داخل النص (وصول أعلى)</option>
+          <option value="link">بطاقة رابط قابلة للضغط مباشرة (زيارات أعلى للموقع)</option>
+        </select>
       </label>
+
+      {fbPostMode === 'photo' && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={fbIncludeImage}
+            disabled={!fbArticle.image_url}
+            onChange={e => setFbIncludeImage(e.target.checked)}
+          />
+          إرفاق صورة المقال {!fbArticle.image_url ? '(لا توجد صورة مرفوعة لهذا المقال بعد)' : ''}
+        </label>
+      )}
 
       {fbFeedback && (
         <div style={{
