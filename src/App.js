@@ -20,6 +20,7 @@ import HomePage from './HomePage';
 import PediatricHydrocephalus from './PediatricHydrocephalus';
 import SearchPage from './SearchPage';
 import DirectBooking from './DirectBooking';
+import { AboutPage, ContactPage, PrivacyPolicyPage } from './InfoPages';
 // =====================================================
 // تحميل الصفحات عند الحاجة فقط - React Lazy Loading
 // =====================================================
@@ -7784,6 +7785,9 @@ const handleLogout = async () => {
  
 {/* رابط الاستشارات الطبية */}
 <Route path="/free-consultations" element={<QandA />} />
+<Route path="/about" element={<AboutPage />} />
+<Route path="/contact" element={<ContactPage />} />
+<Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
 
             {/* صفحة الحسابات (AccountingPage) */}
             <Route path="/accounting" element={
