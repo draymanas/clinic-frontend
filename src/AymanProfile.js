@@ -494,31 +494,48 @@ objectFit: 'cover',
       </p>
 
       {/* التخصصات */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '10px',
-          marginBottom: '28px'
-        }}
-      >
+      <style>{`
+        .ayman-specialties-pills {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-bottom: 28px;
+        }
+        .ayman-specialties-pill {
+          background: #fff;
+          color: #164d83;
+          border: 1px solid #c8def5;
+          border-radius: 25px;
+          padding: 8px 11px;
+          font-size: 13px;
+          font-weight: bold;
+          white-space: nowrap;
+          text-align: center;
+        }
+        @media (max-width: 768px) {
+          .ayman-specialties-pills {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+          }
+          .ayman-specialties-pill {
+            white-space: normal;
+            padding: 9px 8px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+        }
+      `}</style>
+      <div className="ayman-specialties-pills">
         {[
           'أمراض المخ والأعصاب',
           'جراحة العمود الفقري',
-          'آلام الظهر والرقبة'
+          'آلام الظهر والرقبة',
+          'علاج ألم عرق النسا'
         ].map((item, index) => (
-          <span
-            key={index}
-            style={{
-              background: '#fff',
-              color: '#164d83',
-              border: '1px solid #c8def5',
-              borderRadius: '25px',
-              padding: '9px 15px',
-              fontSize: '14px',
-              fontWeight: 'bold'
-            }}
-          >
+          <span key={index} className="ayman-specialties-pill">
             {item}
           </span>
         ))}
