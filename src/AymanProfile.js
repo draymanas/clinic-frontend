@@ -248,7 +248,7 @@ const sendToTelegram = async (e) => {
         border: '1px solid #ccc',
         boxSizing: 'border-box',
         background: '#fff',
-        color: formData.branch ? '#000' : '#888',
+        color: formData.branch ? '#000' : '#1d1c1c',
         direction: 'rtl'
     }}
 >
