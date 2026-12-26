@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import ScrollToTop from './ScrollToTop';
+import { Helmet } from 'react-helmet';
 import {
   BrowserRouter as Router,
   Routes,
@@ -221,6 +222,22 @@ const periodsArr = ["مساءً", "صباحاً"];
 
     return (
         <div style={{ maxWidth: '850px', margin: '30px auto', padding: '30px', direction: 'rtl', backgroundColor: '#fff', borderRadius: '20px', boxShadow: '0 5px 15px rgba(0,0,0,0.1)' }}>
+           <Helmet>
+                <title>انضم مجاناً كطبيب في منصة دكتور EG | عزز ظهور عيادتك على جوجل</title>
+                <meta
+                    name="description"
+                    content="أنشئ صفحتك الطبية مجاناً في منصة دكتور EG، واستقبل حجوزات مرضاك بسهولة مع تنظيم مواعيد العيادة وظهور أقوى في نتائج البحث."
+                />
+                <link rel="canonical" href="https://www.doctoreg.online/join" />
+                <meta property="og:type" content="website" />
+                <meta property="og:title" content="دكتور.. خلّي اسمك ظاهر أكثر على جوجل! انضم مجاناً إلى دكتور EG" />
+                <meta
+                    property="og:description"
+                    content="أنشئ صفحتك الطبية مجاناً في منصة دكتور EG، واستقبل حجوزات مرضاك بسهولة مع تنظيم مواعيد العيادة وظهور أقوى في نتائج البحث."
+                />
+                <meta property="og:url" content="https://www.doctoreg.online/join" />
+                <meta property="og:image" content="https://www.doctoreg.online/join-doctors-card.jpg" />
+            </Helmet>
            <div
                 style={{
                     background: 'linear-gradient(135deg, #0f4c81 0%, #1a73e8 100%)',
