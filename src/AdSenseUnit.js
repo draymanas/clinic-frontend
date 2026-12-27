@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 
-function AdSenseUnit({
+export default function AdSenseUnit({
   slot = '6758833972',
   format = 'auto',
   fullWidthResponsive = true,
@@ -12,10 +12,23 @@ function AdSenseUnit({
   const insRef = useRef(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    let attempts = 0;
+    let timer = null;
+
+    const tryPush = () => {
+      if (cancelled) return;
       const el = insRef.current;
       if (!el) return;
-      if (el.dataset.adPushed === '1' || el.getAttribute('data-adsbygoogle-status')) return;
+      if (el.dataset.adPushed === '1' || el.getAttribute('data-adsbygoogle-status')) {
+        return;
+      }
+
+      if (el.offsetWidth === 0 && attempts < 10) {
+        attempts += 1;
+        timer = setTimeout(tryPush, 200);
+        return;
+      }
 
       el.dataset.adPushed = '1';
       try {
@@ -23,20 +36,27 @@ function AdSenseUnit({
           (window.adsbygoogle = window.adsbygoogle || []).push({});
         }
       } catch (e) {
-        // تجاهل الخطأ بصمت إذا كان هناك مانع إعلانات أو تحميل مكرر
+        // تجاهل أخطاء التكرار إن وجدت
       }
-    }, 150);
+    };
 
-    return () => clearTimeout(timer);
+    timer = setTimeout(tryPush, 200);
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [slot, adKey]);
 
   return (
     <div
       className={className}
       style={{
+        width: '100%',
+        minWidth: '250px',
+        boxSizing: 'border-box',
         margin: '24px 0',
         textAlign: 'center',
-        overflow: 'hidden',
         ...style,
       }}
     >
@@ -44,7 +64,7 @@ function AdSenseUnit({
         key={`${slot}-${adKey}`}
         ref={insRef}
         className="adsbygoogle"
-        style={{ display: 'block', textAlign: 'center' }}
+        style={{ display: 'block', width: '100%', textAlign: 'center' }}
         data-ad-client="ca-pub-3209694413830517"
         data-ad-slot={slot}
         data-ad-format={format}
@@ -54,5 +74,3 @@ function AdSenseUnit({
     </div>
   );
 }
-
-export default AdSenseUnit;

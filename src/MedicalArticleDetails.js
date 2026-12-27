@@ -564,19 +564,39 @@ const renderContentBlock = (block, index) => {
 </div>
 
 
-            <section style={{ marginTop: '30px' }}>
-              {contentBlocks.map((block, index) => (
-                <React.Fragment key={index}>
-                  {renderContentBlock(block, index)}
-                  {index === 2 && contentBlocks.length >= 5 && (
-                    <AdSenseUnit slot="6758833972" adKey={`mid-${slug}`} />
-                  )}
-                </React.Fragment>
-              ))}
-            </section>
+            {(() => {
+              const firstAdBlockIndex =
+                contentBlocks.length < 3
+                  ? -1
+                  : (() => {
+                      const found = contentBlocks.findIndex(
+                        (b, idx) => idx >= 1 && idx <= 3 && !b.startsWith('#')
+                      );
+                      return found !== -1 ? found : 1;
+                    })();
 
-            {/* إعلان أسفل نص المقال */}
-            <AdSenseUnit slot="6758833972" adKey={`bottom-${slug}`} />
+              return (
+                <>
+                  {firstAdBlockIndex === -1 && (
+                    <AdSenseUnit slot="6758833972" adKey={`top-${slug}`} />
+                  )}
+
+                  <section style={{ marginTop: '30px' }}>
+                    {contentBlocks.map((block, index) => (
+                      <React.Fragment key={index}>
+                        {renderContentBlock(block, index)}
+                        {index === firstAdBlockIndex && (
+                          <AdSenseUnit slot="6758833972" adKey={`mid-${slug}`} />
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </section>
+
+                  {/* إعلان أسفل نص المقال */}
+                  <AdSenseUnit slot="6758833972" adKey={`bottom-${slug}`} />
+                </>
+              );
+            })()}
 
 {/* 🩺 عرض أطباء التخصصات المرتبطة بالمقال */}
 {Array.isArray(article.related_specialties) &&
