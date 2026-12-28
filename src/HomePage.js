@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Helmet } from 'react-helmet';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
-
+import AdSenseUnit from './AdSenseUnit';
 // الثوابت اللي كانت في الـ App.js، ممكن تجيبها من ملف منفصل (constants.js مثلاً)
 // أو تنسخها هنا مؤقتًا
 const egyptLocations = {
@@ -1720,9 +1720,18 @@ return (
                         </Link>
                     ))}
 
-                </div>
+               </div>
 
             </section>
+
+            {/* إعلان أدسنس قبل الفوتر */}
+            <div style={{ maxWidth: '1100px', margin: '10px auto 0 auto', padding: '0 20px' }}>
+                <AdSenseUnit
+                    slot="6758833972"
+                    adKey="home-bottom"
+                    style={{ maxWidth: '970px', margin: '20px auto 0 auto' }}
+                />
+            </div>
 
             {/* ==============================
                 FOOTER

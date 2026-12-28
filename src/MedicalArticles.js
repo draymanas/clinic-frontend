@@ -188,8 +188,9 @@ const [articles, setArticles] = useState([]);
           gap: '24px',
           alignItems: 'stretch'
         }}>
-          {filteredArticles.map(article => (
-            <article key={article.id} style={{
+         {filteredArticles.map((article, index) => (
+            <React.Fragment key={article.id}>
+            <article style={{
               background: '#ffffff',
               borderRadius: '16px',
               overflow: 'hidden',
@@ -312,10 +313,22 @@ const [articles, setArticles] = useState([]);
                     display: 'inline-block'
                   }}
                 >
-                  اقرأ المقال ←
+                 اقرأ المقال ←
                 </Link>
               </div>
             </article>
+              {(index + 1) % 5 === 0 && index < filteredArticles.length - 1 && (
+                <AdSenseUnit
+                  slot="6758833972"
+                  adKey={`articles-feed-${Math.floor((index + 1) / 5)}`}
+                  style={{
+                    gridColumn: '1 / -1',
+                    margin: '8px auto',
+                    maxWidth: '970px'
+                  }}
+                />
+              )}
+            </React.Fragment>
           ))}
         </div>
       )}
