@@ -15,6 +15,7 @@ export default function AdSenseUnit({
     let cancelled = false;
     let attempts = 0;
     let timer = null;
+    let observer = null;
 
     const tryPush = () => {
       if (cancelled) return;
@@ -40,10 +41,27 @@ export default function AdSenseUnit({
       }
     };
 
-    timer = setTimeout(tryPush, 200);
+   const el = insRef.current;
+    if (!el) return undefined;
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer.disconnect();
+            timer = setTimeout(tryPush, 120);
+          }
+        },
+        { rootMargin: '300px 0px' }
+      );
+      observer.observe(el);
+    } else {
+      timer = setTimeout(tryPush, 200);
+    }
 
     return () => {
       cancelled = true;
+      if (observer) observer.disconnect();
       if (timer) clearTimeout(timer);
     };
   }, [slot, adKey]);

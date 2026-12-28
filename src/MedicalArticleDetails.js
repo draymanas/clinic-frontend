@@ -1019,9 +1019,9 @@ const renderContentBlock = (block, index) => {
       gap: '18px'
     }}>
       {relatedArticles.map(item => (
-        <Link
+        <a
           key={item.id}
-          to={`/medical-articles/${encodeURIComponent(item.slug)}`}
+          href={`/medical-articles/${encodeURIComponent(item.slug)}`}
           style={{
             display: 'block',
             textDecoration: 'none',
@@ -1079,7 +1079,7 @@ const renderContentBlock = (block, index) => {
               اقرأ المقال ←
             </span>
           </div>
-        </Link>
+        </a>
       ))}
     </div>
   </section>

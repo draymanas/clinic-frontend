@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+
 import AdSenseUnit from './AdSenseUnit';
 export default function MedicalArticles() {
 const [articles, setArticles] = useState([]);
@@ -201,8 +201,8 @@ const [articles, setArticles] = useState([]);
               height: '100%'
             }}>
               {article.image_url ? (
-                <Link
-                  to={`/medical-articles/${encodeURIComponent(article.slug)}`}
+               <a
+                  href={`/medical-articles/${encodeURIComponent(article.slug)}`}
                   style={{
                     display: 'block',
                     textDecoration: 'none',
@@ -226,7 +226,7 @@ const [articles, setArticles] = useState([]);
                       cursor: 'pointer'
                     }}
                   />
-                </Link>
+                </a>
               ) : (
                 <div style={{
                   width: '100%',
@@ -275,8 +275,8 @@ const [articles, setArticles] = useState([]);
                   WebkitBoxOrient: 'vertical',
                   overflow: 'hidden'
                 }}>
-                  <Link
-                    to={`/medical-articles/${encodeURIComponent(article.slug)}`}
+                  <a
+                    href={`/medical-articles/${encodeURIComponent(article.slug)}`}
                     style={{
                       color: '#0f172a',
                       textDecoration: 'none',
@@ -284,7 +284,7 @@ const [articles, setArticles] = useState([]);
                     }}
                   >
                     {article.title}
-                  </Link>
+                  </a>
                 </h2>
 
                 <p style={{
@@ -300,8 +300,8 @@ const [articles, setArticles] = useState([]);
                   {article.summary}
                 </p>
 
-                <Link
-                  to={`/medical-articles/${encodeURIComponent(article.slug)}`}
+               <a
+                  href={`/medical-articles/${encodeURIComponent(article.slug)}`}
                   style={{
                     marginTop: 'auto',
                     paddingTop: '12px',
@@ -313,8 +313,8 @@ const [articles, setArticles] = useState([]);
                     display: 'inline-block'
                   }}
                 >
-                 اقرأ المقال ←
-                </Link>
+                  اقرأ المقال ←
+                </a>
               </div>
             </article>
               {(index + 1) % 5 === 0 && index < filteredArticles.length - 1 && (
