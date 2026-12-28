@@ -5,6 +5,7 @@ export default function AdSenseUnit({
   format = 'auto',
   fullWidthResponsive = true,
   layout = '',
+  layoutKey = '',
   style = {},
   className = '',
   adKey = '',
@@ -24,9 +25,15 @@ export default function AdSenseUnit({
         return;
       }
 
-      if (el.offsetWidth === 0 && attempts < 10) {
+      // انتظر جاهزية عرض الحاوية (وتحقق أن العرض الفعلي > 0 قبل الطلب من AdSense)
+      const hasWidth = el.offsetWidth > 0 || (el.parentElement && el.parentElement.offsetWidth > 0);
+      if (!hasWidth && attempts < 20) {
         attempts += 1;
-        timer = setTimeout(tryPush, 200);
+        timer = setTimeout(tryPush, 250);
+        return;
+      }
+
+      if (!hasWidth) {
         return;
       }
 
@@ -40,20 +47,26 @@ export default function AdSenseUnit({
       }
     };
 
-    timer = setTimeout(tryPush, 200);
+    timer = setTimeout(tryPush, 250);
 
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [slot, adKey]);
+  }, [slot, adKey, format, layout, layoutKey]);
+
+  const isInArticle = layout === 'in-article';
+  const isInFeed = Boolean(layoutKey);
 
   return (
     <div
       className={className}
+      data-ad-wrapper={adKey || slot}
       style={{
         width: '100%',
+        maxWidth: '100%',
         minWidth: '250px',
+        overflow: 'hidden',
         boxSizing: 'border-box',
         margin: '24px 0',
         textAlign: 'center',
@@ -61,15 +74,18 @@ export default function AdSenseUnit({
       }}
     >
       <ins
-        key={`${slot}-${adKey}`}
+        key={`${slot}-${adKey}-${format}-${layout}`}
         ref={insRef}
         className="adsbygoogle"
         style={{ display: 'block', width: '100%', textAlign: 'center' }}
         data-ad-client="ca-pub-3209694413830517"
         data-ad-slot={slot}
         data-ad-format={format}
-        data-full-width-responsive={fullWidthResponsive ? 'true' : 'false'}
+        {...(!isInArticle && !isInFeed
+          ? { 'data-full-width-responsive': fullWidthResponsive ? 'true' : 'false' }
+          : {})}
         {...(layout ? { 'data-ad-layout': layout } : {})}
+        {...(layoutKey ? { 'data-ad-layout-key': layoutKey } : {})}
       />
     </div>
   );

@@ -565,6 +565,9 @@ const renderContentBlock = (block, index) => {
 
 
             {(() => {
+              // عند إنشاء وحدة In-Article منفصلة في AdSense، ضع رقمها هنا مع format="fluid" و layout="in-article"
+              const IN_ARTICLE_AD_SLOT = '6758833972';
+              const BOTTOM_ARTICLE_AD_SLOT = '6758833972';
               const firstAdBlockIndex =
                 contentBlocks.length < 3
                   ? -1
@@ -578,7 +581,11 @@ const renderContentBlock = (block, index) => {
               return (
                 <>
                   {firstAdBlockIndex === -1 && (
-                    <AdSenseUnit slot="6758833972" adKey={`top-${slug}`} />
+                    <AdSenseUnit
+                      slot={IN_ARTICLE_AD_SLOT}
+                      adKey={`top-${slug}`}
+                      style={{ width: '100%', margin: '20px auto' }}
+                    />
                   )}
 
                   <section style={{ marginTop: '30px' }}>
@@ -586,14 +593,22 @@ const renderContentBlock = (block, index) => {
                       <React.Fragment key={index}>
                         {renderContentBlock(block, index)}
                         {index === firstAdBlockIndex && (
-                          <AdSenseUnit slot="6758833972" adKey={`mid-${slug}`} />
+                          <AdSenseUnit
+                            slot={IN_ARTICLE_AD_SLOT}
+                            adKey={`mid-${slug}`}
+                            style={{ width: '100%', margin: '26px auto' }}
+                          />
                         )}
                       </React.Fragment>
                     ))}
                   </section>
 
                   {/* إعلان أسفل نص المقال */}
-                  <AdSenseUnit slot="6758833972" adKey={`bottom-${slug}`} />
+                  <AdSenseUnit
+                    slot={BOTTOM_ARTICLE_AD_SLOT}
+                    adKey={`bottom-${slug}`}
+                    style={{ width: '100%', margin: '28px auto' }}
+                  />
                 </>
               );
             })()}

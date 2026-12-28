@@ -2,6 +2,12 @@
 import React, { useEffect, useState } from 'react';
 
 import AdSenseUnit from './AdSenseUnit';
+
+// ضع هنا رقم وحدة العرض الرئيسية، ورقم وحدة In-feed المنفصلة لاحقًا بعد إنشائها من لوحة AdSense
+const ARTICLES_TOP_AD_SLOT = '6758833972';
+const ARTICLES_FEED_AD_SLOT = '6758833972';
+const ARTICLES_FEED_AD_INTERVAL = 5;
+
 export default function MedicalArticles() {
 const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -131,9 +137,9 @@ const [articles, setArticles] = useState([]);
 
       {!loading && filteredArticles.length > 0 && (
         <AdSenseUnit
-          slot="6758833972"
+          slot={ARTICLES_TOP_AD_SLOT}
           adKey="articles-index"
-          style={{ margin: '0 auto 28px auto', maxWidth: '970px' }}
+          style={{ width: '100%', margin: '0 auto 28px auto', maxWidth: '970px' }}
         />
       )}
 
@@ -317,12 +323,13 @@ const [articles, setArticles] = useState([]);
                 </a>
               </div>
             </article>
-              {(index + 1) % 5 === 0 && index < filteredArticles.length - 1 && (
+              {(index + 1) % ARTICLES_FEED_AD_INTERVAL === 0 && index < filteredArticles.length - 1 && (
                 <AdSenseUnit
-                  slot="6758833972"
-                  adKey={`articles-feed-${Math.floor((index + 1) / 5)}`}
+                  slot={ARTICLES_FEED_AD_SLOT}
+                  adKey={`articles-feed-${Math.floor((index + 1) / ARTICLES_FEED_AD_INTERVAL)}`}
                   style={{
                     gridColumn: '1 / -1',
+                    width: '100%',
                     margin: '8px auto',
                     maxWidth: '970px'
                   }}
