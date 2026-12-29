@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import AdSenseUnit from './AdSenseUnit';
-const API_URL = 'https://clinic-api-ig3d.onrender.com';
+const API_URL = 'https://www.doctoreg.online/backend';
 
 export default function MedicalArticleDetails({ adminToken = null }) {
   const { slug } = useParams();
@@ -112,7 +112,7 @@ useEffect(() => {
   const fetchRelatedArticles = async () => {
     try {
       const response = await fetch(
-        'https://clinic-api-ig3d.onrender.com/api/medical-articles'
+        'https://www.doctoreg.online/backend/api/medical-articles'
       );
 
       if (!response.ok) return;

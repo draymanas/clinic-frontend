@@ -53,7 +53,7 @@ useEffect(() => {
             setArticlesError('');
 
             const response = await fetch(
-                'https://clinic-api-ig3d.onrender.com/api/doctor-articles'
+                'https://www.doctoreg.online/backend/api/doctor-articles'
             );
 
             if (!response.ok) {
@@ -159,7 +159,7 @@ const sendToTelegram = async (e) => {
 
   try {
     const response = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/ayman-profile-booking',
+      'https://www.doctoreg.online/backend/api/ayman-profile-booking',
       {
         method: 'POST',
         headers: {
@@ -287,7 +287,7 @@ const sendToTelegram = async (e) => {
               alert("تم إرسال الاستشارة، جاري الإرسال...");
               
               try {
-                const res = await fetch('https://clinic-api-ig3d.onrender.com/api/consultations', {
+                const res = await fetch('https://www.doctoreg.online/backend/api/consultations', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify(formData)

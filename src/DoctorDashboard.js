@@ -153,12 +153,12 @@ const DoctorDashboard = ({ doctorId }) => {
 const fetchDoctorData = async () => {
     try {
       // جلب الحجوزات
-      const resApps = await fetch(`https://clinic-api-ig3d.onrender.com/doctor-appointments/${doctorId}`);
+      const resApps = await fetch(`https://www.doctoreg.online/backend/doctor-appointments/${doctorId}`);
       const dataApps = await resApps.json();
       setAppointments(Array.isArray(dataApps) ? dataApps : []);
 
       // جلب بيانات الدكتور لملء الفورم بدون كاش
-      const resDoc = await fetch(`https://clinic-api-ig3d.onrender.com/doctors`, {
+      const resDoc = await fetch(`https://www.doctoreg.online/backend/doctors`, {
         cache: 'no-store'
       });
       const allDoctors = await resDoc.json();
@@ -199,7 +199,7 @@ const fetchDoctorData = async () => {
     const message = newStatus === 'completed' ? 'تأكيد حضور المريض؟' : 'تأكيد الإبلاغ عن غياب المريض؟';
     if (window.confirm(message)) {
       try {
-        const response = await fetch(`https://clinic-api-ig3d.onrender.com/update-appointment-status/${appId}`, {
+        const response = await fetch(`https://www.doctoreg.online/backend/update-appointment-status/${appId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: newStatus })
@@ -331,7 +331,7 @@ const handleUpdateProfile = async (e) => {
     try {
 
         const response = await fetch(
-            `https://clinic-api-ig3d.onrender.com/api/update-doctor/${doctorId}`,
+            `https://www.doctoreg.online/backend/api/update-doctor/${doctorId}`,
             {
                 method: 'PUT',
                 body: formData,

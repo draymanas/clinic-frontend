@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
-const API_URL = 'https://clinic-api-ig3d.onrender.com';
+const API_URL = 'https://www.doctoreg.online/backend';
 
 function SymptomsPage() {
 

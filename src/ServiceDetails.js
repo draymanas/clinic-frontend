@@ -95,7 +95,7 @@ const sendToTelegram = async (e) => {
 
   try {
     const response = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/service-booking',
+      'https://www.doctoreg.online/backend/api/service-booking',
       {
         method: 'POST',
         headers: {

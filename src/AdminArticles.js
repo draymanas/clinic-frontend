@@ -61,7 +61,7 @@ useEffect(() => {
 
     try {
       const response = await fetch(
-        'https://clinic-api-ig3d.onrender.com/api/admin/medical-articles',
+        'https://www.doctoreg.online/backend/api/admin/medical-articles',
         {
           method: 'GET',
           headers: {
@@ -91,7 +91,7 @@ const fetchFbAutoStatus = async () => {
   if (!adminToken) return;
   try {
     const res = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/admin/facebook/auto-publish/status',
+      'https://www.doctoreg.online/backend/api/admin/facebook/auto-publish/status',
       { headers: { Authorization: `Bearer ${adminToken}` } }
     );
     if (!res.ok) return;
@@ -106,7 +106,7 @@ const fetchFbClinicAutoStatus = async () => {
   if (!adminToken) return;
   try {
     const res = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/admin/facebook/clinic-auto-publish/status',
+      'https://www.doctoreg.online/backend/api/admin/facebook/clinic-auto-publish/status',
       { headers: { Authorization: `Bearer ${adminToken}` } }
     );
     if (!res.ok) return;
@@ -121,7 +121,7 @@ useEffect(() => {
   if (!adminToken) return;
 
   let cancelled = false;
-  fetch('https://clinic-api-ig3d.onrender.com/api/admin/facebook/status', {
+  fetch('https://www.doctoreg.online/backend/api/admin/facebook/status', {
     headers: { Authorization: `Bearer ${adminToken}` }
   })
     .then(res => (res.ok ? res.json() : null))
@@ -149,7 +149,7 @@ const handleRunClinicAutoPublish = async (dryRun = true) => {
   setFbClinicAutoFeedback('');
   try {
     const res = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/admin/facebook/clinic-auto-publish/run-now',
+      'https://www.doctoreg.online/backend/api/admin/facebook/clinic-auto-publish/run-now',
       {
         method: 'POST',
         headers: {
@@ -188,7 +188,7 @@ const handleRunAutoPublish = async (dryRun = true) => {
   setFbAutoFeedback('');
   try {
     const res = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/admin/facebook/auto-publish/run-now',
+      'https://www.doctoreg.online/backend/api/admin/facebook/auto-publish/run-now',
       {
         method: 'POST',
         headers: {
@@ -268,7 +268,7 @@ const handleFacebookPublish = async (dryRun = false) => {
       : null;
 
     const response = await fetch(
-      `https://clinic-api-ig3d.onrender.com/api/admin/facebook/publish-article/${fbArticle.id}`,
+      `https://www.doctoreg.online/backend/api/admin/facebook/publish-article/${fbArticle.id}`,
       {
         method: 'POST',
         headers: {
@@ -317,7 +317,7 @@ const handleDeleteArticle = async (item) => {
 
   try {
     const response = await fetch(
-      `https://clinic-api-ig3d.onrender.com/api/admin/medical-articles/${item.id}`,
+      `https://www.doctoreg.online/backend/api/admin/medical-articles/${item.id}`,
       {
   method: 'DELETE',
   headers: {
@@ -402,8 +402,8 @@ const handleSaveArticle = async () => {
 
   const response = await fetch(
   editingId
-    ? `https://clinic-api-ig3d.onrender.com/api/admin/medical-articles/${editingId}`
-    : 'https://clinic-api-ig3d.onrender.com/api/admin/medical-articles',
+    ? `https://www.doctoreg.online/backend/api/admin/medical-articles/${editingId}`
+    : 'https://www.doctoreg.online/backend/api/admin/medical-articles',
  {
   method: editingId ? 'PUT' : 'POST',
   headers: {
@@ -420,7 +420,7 @@ const handleSaveArticle = async () => {
     }
 // ✅ تحديث قائمة المقالات بعد الحفظ أو التعديل باستخدام Admin Token
 const updatedResponse = await fetch(
-  'https://clinic-api-ig3d.onrender.com/api/admin/medical-articles',
+  'https://www.doctoreg.online/backend/api/admin/medical-articles',
   {
     method: 'GET',
     headers: {

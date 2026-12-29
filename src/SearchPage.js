@@ -279,7 +279,7 @@ export function SearchPage(props) {
         if (!ratingDoc) return;
         setSubmittingRating(true);
         try {
-            const res = await fetch('https://clinic-api-ig3d.onrender.com/api/rate-doctor', {
+            const res = await fetch('https://www.doctoreg.online/backend/api/rate-doctor', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -451,7 +451,7 @@ export function SearchPage(props) {
     const loadDoctorsForSearchPage = async () => {
         try {
             const response = await fetch(
-                'https://clinic-api-ig3d.onrender.com/doctors',
+                'https://www.doctoreg.online/backend/doctors',
                 { cache: 'no-store' }
             );
 
@@ -605,7 +605,7 @@ const localClinicAddresses = [
         let serverRejected = false;
         setSubmittingBooking(true);
         try {
-            const res = await fetch('https://clinic-api-ig3d.onrender.com/book-appointment', {
+            const res = await fetch('https://www.doctoreg.online/backend/book-appointment', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(bookingData),

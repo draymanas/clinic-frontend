@@ -210,7 +210,7 @@ const periodsArr = ["مساءً", "صباحاً"];
         formData.append('password', finalPassword);
         if (selectedFile) formData.append('image', selectedFile);
 
-        const res = await fetch('https://clinic-api-ig3d.onrender.com/register-doctor', {
+        const res = await fetch('https://www.doctoreg.online/backend/register-doctor', {
             method: 'POST',
             body: formData,
         });
@@ -552,7 +552,7 @@ function AdminPage({ doctors, appointments, fetchData, adminToken }) {
 
   // --- حالات الاستشارات الطبية ---
   const [consultations, setConsultations] = useState([]);
-  const ADMIN_API_URL = "https://clinic-api-ig3d.onrender.com/api/admin/consultations";
+  const ADMIN_API_URL = "https://www.doctoreg.online/backend/api/admin/consultations";
   // ==========================================
 // 🩺 حالات تحرير الاستشارة الجديدة
 // ==========================================
@@ -599,7 +599,7 @@ const [savingArticleCommentId, setSavingArticleCommentId] = useState(null);
 
 const fetchArticleComments = async () => {
   try {
-    const res = await fetch('https://clinic-api-ig3d.onrender.com/api/admin/article-comments', {
+    const res = await fetch('https://www.doctoreg.online/backend/api/admin/article-comments', {
       headers: { Authorization: `Bearer ${adminToken}` }
     });
     if (!res.ok) return;
@@ -619,7 +619,7 @@ useEffect(() => {
 const handleSaveArticleCommentReply = async (commentId, replyText) => {
   setSavingArticleCommentId(commentId);
   try {
-    const res = await fetch(`https://clinic-api-ig3d.onrender.com/api/admin/article-comments/${commentId}/reply`, {
+    const res = await fetch(`https://www.doctoreg.online/backend/api/admin/article-comments/${commentId}/reply`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -646,7 +646,7 @@ const handleSaveArticleCommentReply = async (commentId, replyText) => {
 const handleDeleteArticleComment = async (commentId) => {
   if (!window.confirm('هل أنت متأكد من حذف هذا التعليق نهائياً؟')) return;
   try {
-    const res = await fetch(`https://clinic-api-ig3d.onrender.com/api/admin/article-comments/${commentId}`, {
+    const res = await fetch(`https://www.doctoreg.online/backend/api/admin/article-comments/${commentId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${adminToken}` }
     });
@@ -665,7 +665,7 @@ const handleDeleteArticleComment = async (commentId) => {
 const handleDelete = async (id) => {
   try {
     const response = await fetch(
-      `https://clinic-api-ig3d.onrender.com/delete-doctor/${id}`,
+      `https://www.doctoreg.online/backend/delete-doctor/${id}`,
       {
         method: 'DELETE',
         headers: {
@@ -683,7 +683,7 @@ const handleDelete = async (id) => {
 };
 
   const handleToggle = async (id, s) => {
-    await fetch(`https://clinic-api-ig3d.onrender.com/toggle-doctor/${id}`, {
+    await fetch(`https://www.doctoreg.online/backend/toggle-doctor/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -696,7 +696,7 @@ const handleDelete = async (id) => {
 
 const handleSuspendToggle = async (id, nextSuspended) => {
     try {
-      const response = await fetch(`https://clinic-api-ig3d.onrender.com/toggle-doctor-suspend/${id}`, {
+      const response = await fetch(`https://www.doctoreg.online/backend/toggle-doctor-suspend/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -714,7 +714,7 @@ const handleSuspendToggle = async (id, nextSuspended) => {
 
   const handleFeaturedToggle = async (id, currentStatus) => {
     try {
-      await fetch(`https://clinic-api-ig3d.onrender.com/update-doctor-featured/${id}`, {
+      await fetch(`https://www.doctoreg.online/backend/update-doctor-featured/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -736,7 +736,7 @@ const handleOrderChange = async (id, newOrder) => {
   try {
 
     const response = await fetch(
-      `https://clinic-api-ig3d.onrender.com/update-doctor-order/${id}`,
+      `https://www.doctoreg.online/backend/update-doctor-order/${id}`,
       {
         method: 'PUT',
 
@@ -966,7 +966,7 @@ const getConsultationDraft = (consultation) => {
         body: notifBody
       };
 
-      const res = await fetch("https://clinic-api-ig3d.onrender.com/api/send-bulk-notification", {
+      const res = await fetch("https://www.doctoreg.online/backend/api/send-bulk-notification", {
         method: 'POST',
         headers: {
   'Content-Type': 'application/json',
@@ -1122,7 +1122,7 @@ const filteredAdminDoctors = (doctors || [])
     setUpdatingAppointmentId(appointmentId);
     try {
       const response = await fetch(
-        `https://clinic-api-ig3d.onrender.com/update-appointment-status/${appointmentId}`,
+        `https://www.doctoreg.online/backend/update-appointment-status/${appointmentId}`,
         {
           method: 'PUT',
           headers: {
@@ -2988,7 +2988,7 @@ const [paymentsError, setPaymentsError] = React.useState('');
       params.append('month', selectedMonth);
 
      const response = await fetch(
-  `https://clinic-api-ig3d.onrender.com/api/accounting/invoices?${params.toString()}`,
+  `https://www.doctoreg.online/backend/api/accounting/invoices?${params.toString()}`,
   {
     headers: {
       Authorization: `Bearer ${adminToken}`
@@ -3036,7 +3036,7 @@ const fetchDoctorInvoiceHistory = async () => {
     params.append('doctor_id', selectedDocId);
 
     const response = await fetch(
-      `https://clinic-api-ig3d.onrender.com/api/accounting/invoices?${params.toString()}`,
+      `https://www.doctoreg.online/backend/api/accounting/invoices?${params.toString()}`,
   {
     headers: {
       Authorization: `Bearer ${adminToken}`
@@ -3088,7 +3088,7 @@ const fetchSavedPayments = async () => {
     }
 
     const response = await fetch(
-      `https://clinic-api-ig3d.onrender.com/api/accounting/payments?${params.toString()}`,
+      `https://www.doctoreg.online/backend/api/accounting/payments?${params.toString()}`,
   {
     headers: {
       Authorization: `Bearer ${adminToken}`
@@ -3243,7 +3243,7 @@ const getDoctorCommissionRate = (doctor) => {
     setUpdatingAccountingAppId(appointmentId);
     try {
       const response = await fetch(
-        `https://clinic-api-ig3d.onrender.com/update-appointment-status/${appointmentId}`,
+        `https://www.doctoreg.online/backend/update-appointment-status/${appointmentId}`,
         {
           method: 'PUT',
           headers: {
@@ -3601,7 +3601,7 @@ const issueInvoice = async () => {
 
     // التأكد أولاً من عدم وجود فاتورة لنفس الشهر
 const checkResponse = await fetch(
-  `https://clinic-api-ig3d.onrender.com/api/accounting/invoices?doctor_id=${currentDoc.id}&year=${selectedYear}&month=${selectedMonth}`,
+  `https://www.doctoreg.online/backend/api/accounting/invoices?doctor_id=${currentDoc.id}&year=${selectedYear}&month=${selectedMonth}`,
   {
     headers: {
       Authorization: `Bearer ${adminToken}`
@@ -3631,7 +3631,7 @@ const checkResponse = await fetch(
 // platformFee هنا هو إجمالي عمولة المنصة قبل خصم الإدارة
     // حفظ الفاتورة
     const response = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/accounting/invoices/issue',
+      'https://www.doctoreg.online/backend/api/accounting/invoices/issue',
       {
         method: 'POST',
         headers: {
@@ -3776,7 +3776,7 @@ const issueBulkInvoices = async () => {
         });
 
         const checkResponse = await fetch(
-          `https://clinic-api-ig3d.onrender.com/api/accounting/invoices?${checkParams.toString()}`
+          `https://www.doctoreg.online/backend/api/accounting/invoices?${checkParams.toString()}`
         );
 
         const checkData = await checkResponse.json();
@@ -3804,7 +3804,7 @@ const issueBulkInvoices = async () => {
 
         // إصدار الفاتورة
         const response = await fetch(
-          'https://clinic-api-ig3d.onrender.com/api/accounting/invoices/issue',
+          'https://www.doctoreg.online/backend/api/accounting/invoices/issue',
           {
             method: 'POST',
            headers: {
@@ -3934,7 +3934,7 @@ const handleRecordPayment = async () => {
     setRecordingPayment(true);
 
     const response = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/accounting/payments',
+      'https://www.doctoreg.online/backend/api/accounting/payments',
       {
         method: 'POST',
        headers: {
@@ -6319,7 +6319,7 @@ const loginAdmin = async () => {
     setAdminLoginError('');
 
     const response = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/admin/login',
+      'https://www.doctoreg.online/backend/api/admin/login',
       {
         method: 'POST',
        headers: {
@@ -6380,7 +6380,7 @@ const loginAdmin = async () => {
     }
 
     try {
-      const res = await fetch(`https://clinic-api-ig3d.onrender.com/api/patient-appointments/${encodeURIComponent(patientMobile.trim())}`);
+      const res = await fetch(`https://www.doctoreg.online/backend/api/patient-appointments/${encodeURIComponent(patientMobile.trim())}`);
       const data = await res.json();
       setPatientAppointments(Array.isArray(data) ? data : []);
     } catch (err) {
@@ -6396,7 +6396,7 @@ const fetchData = async () => {
     try {
         // جلب قائمة الأطباء دون استخدام الكاش
         const resDocs = await fetch(
-            'https://clinic-api-ig3d.onrender.com/doctors',
+            'https://www.doctoreg.online/backend/doctors',
             {
                 cache: 'no-store'
             }
@@ -6420,7 +6420,7 @@ const fetchData = async () => {
 
         if (currentPath === '/admin' || currentPath === '/accounting') {
             const resApps = await fetch(
-                'https://clinic-api-ig3d.onrender.com/appointments',
+                'https://www.doctoreg.online/backend/appointments',
                 {
                     cache: 'no-store',
                     headers: {
@@ -6556,7 +6556,7 @@ const handleEnableNotifications = async () => {
 
 const savePatientFCMToken = async (mobileNumber, token) => {
   try {
-    const response = await fetch('https://clinic-api-ig3d.onrender.com/api/update-patient-token', {
+    const response = await fetch('https://www.doctoreg.online/backend/api/update-patient-token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -6715,7 +6715,7 @@ const saveWebFCMToken = async (user, token) => {
 
   try {
     const response = await fetch(
-      'https://clinic-api-ig3d.onrender.com/api/save-token',
+      'https://www.doctoreg.online/backend/api/save-token',
       {
         method: 'POST',
        headers: {
@@ -6757,7 +6757,7 @@ const handleLogout = async () => {
   if (adminToken) {
     try {
       await fetch(
-        'https://clinic-api-ig3d.onrender.com/api/admin/logout',
+        'https://www.doctoreg.online/backend/api/admin/logout',
         {
           method: 'POST',
           headers: {
@@ -7167,7 +7167,7 @@ const handleLogout = async () => {
         const cleanPassword = cleanInputDigits(currentUser?.tempPassword).trim();
 
         try {
-            const res = await fetch('https://clinic-api-ig3d.onrender.com/api/doctor/login', {
+            const res = await fetch('https://www.doctoreg.online/backend/api/doctor/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

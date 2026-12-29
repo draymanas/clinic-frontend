@@ -36,7 +36,7 @@ const [articles, setArticles] = useState([]);
     const fetchArticles = async () => {
       try {
         const response = await fetch(
-          'https://clinic-api-ig3d.onrender.com/api/medical-articles'
+          'https://www.doctoreg.online/backend/api/medical-articles'
         );
 
         if (!response.ok) {

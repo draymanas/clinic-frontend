@@ -1,2 +1,2 @@
-const API_URL = "https://clinic-api-ig3d.onrender.com";
+const API_URL = "https://www.doctoreg.online/backend";
 export default API_URL;

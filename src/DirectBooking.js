@@ -234,7 +234,7 @@ useEffect(() => {
       setLoading(true);
       setDoctor(null);
     }
-    const apiUrl = `https://clinic-api-ig3d.onrender.com/doctor-direct/${id}`;
+    const apiUrl = `https://www.doctoreg.online/backend/doctor-direct/${id}`;
 
     const fetchDoctor = (attempt = 1) => {
       axios.get(apiUrl, { timeout: 15000 })
@@ -379,7 +379,7 @@ const getNextDateForDay = (dayName) => {
   const fetchDoctorReviews = () => {
     const targetDocId = doctor?.id || id;
     if (!targetDocId) return;
-    fetch(`https://clinic-api-ig3d.onrender.com/api/doctor-reviews/${targetDocId}`)
+    fetch(`https://www.doctoreg.online/backend/api/doctor-reviews/${targetDocId}`)
       .then(r => r.json())
       .then(data => setReviews(Array.isArray(data) ? data : []))
       .catch(err => console.warn('Could not load reviews:', err));
@@ -393,7 +393,7 @@ const getNextDateForDay = (dayName) => {
   const handleDoctorRating = async () => {
     setSubmittingReview(true);
     try {
-      const res = await axios.post('https://clinic-api-ig3d.onrender.com/api/rate-doctor', {
+      const res = await axios.post('https://www.doctoreg.online/backend/api/rate-doctor', {
         doctor_id: doctor?.id || id,
         rating: ratingStars,
         comment: reviewText,
@@ -420,7 +420,7 @@ const getNextDateForDay = (dayName) => {
     setSavingReviewActionId(reviewId);
     try {
       const res = await axios.post(
-        `https://clinic-api-ig3d.onrender.com/api/doctor-reviews/${reviewId}/like`,
+        `https://www.doctoreg.online/backend/api/doctor-reviews/${reviewId}/like`,
         {},
         { headers: { Authorization: `Bearer ${loggedInDoctor.token}` } }
       );
@@ -448,7 +448,7 @@ const getNextDateForDay = (dayName) => {
     setSavingReviewActionId(reviewId);
     try {
       const res = await axios.post(
-        `https://clinic-api-ig3d.onrender.com/api/doctor-reviews/${reviewId}/reply`,
+        `https://www.doctoreg.online/backend/api/doctor-reviews/${reviewId}/reply`,
         { reply: finalReply },
         { headers: { Authorization: `Bearer ${loggedInDoctor.token}` } }
       );
@@ -516,7 +516,7 @@ const getNextDateForDay = (dayName) => {
     setSubmitting(true);
     try {
       await axios.post(
-        'https://clinic-api-ig3d.onrender.com/book-appointment',
+        'https://www.doctoreg.online/backend/book-appointment',
         bookingData,
         { timeout: 7000 }
       );
