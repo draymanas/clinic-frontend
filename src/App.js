@@ -2931,6 +2931,7 @@ const [bulkDiscount, setBulkDiscount] = React.useState(0);
 const [doctorDiscounts, setDoctorDiscounts] = React.useState({});
 const [issuingBulkInvoices, setIssuingBulkInvoices] = React.useState(false);
 const [bulkIssueResults, setBulkIssueResults] = React.useState(null);
+const [issuingRowDoctorId, setIssuingRowDoctorId] = React.useState(null);
 const [downloadingMonthlyReport, setDownloadingMonthlyReport] = React.useState(false);
 // ==========================================
 // 🟢 علامات السداد اليدوية - محلية على الجهاز فقط
@@ -3642,7 +3643,7 @@ const checkResponse = await fetch(
           doctor_id: Number(currentDoc.id),
           invoice_year: Number(selectedYear),
           invoice_month: Number(selectedMonth),
-          invoice_total: Number(finalAmount),
+          invoice_total: Number(Number(finalAmount).toFixed(2)),
        notes: [
   `عدد الكشوفات المكتملة: ${completedAppointments.length}`,
  `عمولة المنصة (${commissionPercent}%): ${money(platformFee)} جنيه`,
@@ -3776,13 +3777,18 @@ const issueBulkInvoices = async () => {
         });
 
         const checkResponse = await fetch(
-          `https://www.doctoreg.online/backend/api/accounting/invoices?${checkParams.toString()}`
+          `https://www.doctoreg.online/backend/api/accounting/invoices?${checkParams.toString()}`,
+          {
+            headers: {
+              Authorization: `Bearer ${adminToken}`
+            }
+          }
         );
 
         const checkData = await checkResponse.json();
 
         if (!checkResponse.ok || !checkData.success) {
-          throw new Error('تعذر التحقق من الفواتير السابقة.');
+          throw new Error(checkData.error || 'تعذر التحقق من الفواتير السابقة.');
         }
 
         const alreadyExists = (checkData.invoices || []).some(
@@ -3815,7 +3821,7 @@ const issueBulkInvoices = async () => {
               doctor_id: Number(row.doctorId),
               invoice_year: Number(selectedYear),
               invoice_month: Number(selectedMonth),
-              invoice_total: Number(row.finalAmount),
+              invoice_total: Number(Number(row.finalAmount).toFixed(2)),
               notes: [
   `عدد الكشوفات المكتملة: ${row.completed}`,
   `عمولة المنصة (${row.commissionPercent}%): ${money(row.platformFee)} جنيه`,
@@ -3832,6 +3838,15 @@ const issueBulkInvoices = async () => {
 
         const data = await response.json();
 
+        if (response.status === 409) {
+          results.skipped.push({
+            doctorId: row.doctorId,
+            doctorName: row.doctorName,
+            reason: data.error || 'توجد فاتورة سابقة لهذه الفترة'
+          });
+          continue;
+        }
+
         if (!response.ok || !data.success) {
           throw new Error(
             data.error || 'فشل إصدار الفاتورة.'
@@ -3841,7 +3856,7 @@ const issueBulkInvoices = async () => {
         results.success.push({
           doctorId: row.doctorId,
           doctorName: row.doctorName,
-          amount: row.finalAmount
+          amount: Number(Number(row.finalAmount).toFixed(2))
         });
 
       } catch (error) {
@@ -3871,8 +3886,11 @@ const issueBulkInvoices = async () => {
 
     setBulkIssueResults(results);
 
-    // تحديث سجل الفواتير بعد انتهاء العملية
+   // تحديث سجل الفواتير بعد انتهاء العملية
     await fetchSavedInvoices();
+    if (selectedDocId) {
+      await fetchDoctorInvoiceHistory();
+    }
 
     const message =
       `انتهت عملية الإصدار الجماعي.\n\n` +
@@ -3887,6 +3905,125 @@ const issueBulkInvoices = async () => {
     alert('حدث خطأ عام أثناء عملية الإصدار الجماعي.');
   } finally {
     setIssuingBulkInvoices(false);
+  }
+};
+
+// ==========================================
+// 🧾 إصدار فاتورة فردية من صف العيادة بالجدول
+// ==========================================
+
+const issueSingleRowInvoice = async row => {
+  const roundedAmount = Number(Number(row.finalAmount || 0).toFixed(2));
+
+  if (!row.completed || row.completed <= 0) {
+    alert('لا يمكن إصدار فاتورة لعيادة بدون كشوفات مكتملة في هذا الشهر.');
+    return;
+  }
+
+  if (roundedAmount <= 0) {
+    alert('لا يمكن إصدار فاتورة بقيمة صفر أو أقل.');
+    return;
+  }
+
+  const confirmed = window.confirm(
+    `تأكيد إصدار الفاتورة؟\n\n` +
+    `الطبيب: ${row.doctorName}\n` +
+    `الكود: ${row.doctorId}\n` +
+    `الفترة: ${monthName} ${selectedYear}\n` +
+    `عدد الكشوفات المكتملة: ${row.completed}\n` +
+    `قيمة الفاتورة: ${money(roundedAmount)} جنيه\n\n` +
+    `سيتم حفظ الفاتورة نهائياً بهذه القيمة.`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setIssuingRowDoctorId(String(row.doctorId));
+
+    const checkParams = new URLSearchParams({
+      doctor_id: String(row.doctorId),
+      year: String(selectedYear),
+      month: String(selectedMonth)
+    });
+
+    const checkResponse = await fetch(
+      `https://www.doctoreg.online/backend/api/accounting/invoices?${checkParams.toString()}`,
+      {
+        headers: {
+          Authorization: `Bearer ${adminToken}`
+        }
+      }
+    );
+
+    const checkData = await checkResponse.json();
+
+    if (!checkResponse.ok || !checkData.success) {
+      throw new Error(checkData.error || 'تعذر التحقق من الفواتير السابقة.');
+    }
+
+    const alreadyExists = (checkData.invoices || []).some(
+      invoice =>
+        String(invoice.doctor_id) === String(row.doctorId) &&
+        Number(invoice.invoice_year) === Number(selectedYear) &&
+        Number(invoice.invoice_month) === Number(selectedMonth)
+    );
+
+    if (alreadyExists) {
+      alert('توجد فاتورة محفوظة لهذا الطبيب عن هذا الشهر بالفعل.');
+      await fetchSavedInvoices();
+      return;
+    }
+
+    const response = await fetch(
+      'https://www.doctoreg.online/backend/api/accounting/invoices/issue',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: JSON.stringify({
+          doctor_id: Number(row.doctorId),
+          invoice_year: Number(selectedYear),
+          invoice_month: Number(selectedMonth),
+          invoice_total: roundedAmount,
+          notes: [
+            `عدد الكشوفات المكتملة: ${row.completed}`,
+            `عمولة المنصة (${row.commissionPercent}%): ${money(row.platformFee)} جنيه`,
+            ...(Number(row.discountAmount) > 0
+              ? [
+                  `خصم الإدارة: ${row.discountRate}%`,
+                  `قيمة الخصم: ${money(row.discountAmount)} جنيه`
+                ]
+              : [])
+          ].join(' | ')
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (response.status === 409) {
+      alert(data.error || 'توجد فاتورة محفوظة لهذا الطبيب عن هذا الشهر بالفعل.');
+      await fetchSavedInvoices();
+      return;
+    }
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'فشل إصدار الفاتورة.');
+    }
+
+    alert(`تم إصدار فاتورة د. ${row.doctorName} بنجاح لشهر ${monthName} ${selectedYear}.`);
+
+    await fetchSavedInvoices();
+    if (String(selectedDocId) === String(row.doctorId)) {
+      await fetchDoctorInvoiceHistory();
+    }
+  } catch (error) {
+    console.error(`فشل إصدار فاتورة العيادة ${row.doctorId}:`, error);
+    alert(error.message || 'حدث خطأ أثناء إصدار الفاتورة.');
+  } finally {
+    setIssuingRowDoctorId(null);
   }
 };
 
@@ -4923,6 +5060,7 @@ const downloadMonthlyReportExcel = () => {
           <th style={styles.th}>العمولة</th>
           <th style={styles.th}>الخصم %</th>
           <th style={styles.th}>صافي الفاتورة</th>
+          <th style={styles.th}>إصدار فردي</th>
           <th style={styles.th}>حالة السداد</th>
         </tr>
       </thead>
@@ -4982,6 +5120,68 @@ const downloadMonthlyReportExcel = () => {
               color: '#047857'
             }}>
               {money(row.finalAmount)} ج.م
+            </td>
+
+            <td style={styles.td}>
+              {(() => {
+                const isIssued = savedInvoices.some(
+                  invoice =>
+                    String(invoice.doctor_id) === String(row.doctorId) &&
+                    Number(invoice.invoice_year) === Number(selectedYear) &&
+                    Number(invoice.invoice_month) === Number(selectedMonth)
+                );
+                const isIssuingThisRow =
+                  String(issuingRowDoctorId) === String(row.doctorId);
+                const roundedAmount = Number(
+                  Number(row.finalAmount || 0).toFixed(2)
+                );
+                const canIssue =
+                  row.completed > 0 &&
+                  roundedAmount > 0 &&
+                  !isIssued &&
+                  !issuingBulkInvoices &&
+                  issuingRowDoctorId === null;
+
+                return (
+                  <button
+                    type="button"
+                    onClick={() => issueSingleRowInvoice(row)}
+                    disabled={!canIssue}
+                    style={{
+                      padding: '7px 12px',
+                      border: 'none',
+                      borderRadius: '8px',
+                      background: isIssued
+                        ? '#e2e8f0'
+                        : isIssuingThisRow
+                        ? '#94a3b8'
+                        : canIssue
+                        ? '#0f766e'
+                        : '#cbd5e1',
+                      color: isIssued
+                        ? '#475569'
+                        : canIssue || isIssuingThisRow
+                        ? '#fff'
+                        : '#64748b',
+                      fontWeight: '800',
+                      fontSize: '12px',
+                      cursor: isIssuingThisRow
+                        ? 'wait'
+                        : canIssue
+                        ? 'pointer'
+                        : 'not-allowed',
+                      whiteSpace: 'nowrap',
+                      minWidth: '108px'
+                    }}
+                  >
+                    {isIssued
+                      ? '✅ صدرت'
+                      : isIssuingThisRow
+                      ? '⏳ جاري...'
+                      : '🧾 إصدار فاتورة'}
+                  </button>
+                );
+              })()}
             </td>
 
             <td style={styles.td}>
