@@ -133,7 +133,75 @@ const DoctorDashboard = ({ doctorId }) => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
-  
+  const [showInvoices, setShowInvoices] = useState(false);
+  const [invoices, setInvoices] = useState([]);
+  const [loadingInvoices, setLoadingInvoices] = useState(false);
+  const [invoicesError, setInvoicesError] = useState('');
+  const [selectedPayInvoice, setSelectedPayInvoice] = useState(null);
+
+  const arabicMonths = [
+    '', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+  ];
+
+  const formatMoney = (value) =>
+    Number(value || 0).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+  const getDoctorToken = () => {
+    try {
+      const savedUser = JSON.parse(localStorage.getItem('saved_user') || 'null');
+      return savedUser?.token || '';
+    } catch {
+      return '';
+    }
+  };
+
+  const fetchDoctorInvoices = async () => {
+    const token = getDoctorToken();
+
+    if (!token) {
+      setInvoices([]);
+      setInvoicesError('يرجى تسجيل الخروج وإعادة تسجيل الدخول لعرض الفواتير.');
+      return;
+    }
+
+    try {
+      setLoadingInvoices(true);
+      setInvoicesError('');
+
+      const response = await fetch(
+        'https://www.doctoreg.online/backend/api/doctor/invoices',
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
+          cache: 'no-store'
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        setInvoices([]);
+        setInvoicesError('انتهت جلسة الدخول، يرجى إعادة تسجيل الدخول لعرض الفواتير.');
+        return;
+      }
+
+      if (!response.ok || !data.success) {
+        throw new Error(data?.error || 'تعذر تحميل الفواتير');
+      }
+
+      setInvoices(Array.isArray(data.invoices) ? data.invoices : []);
+    } catch (error) {
+      console.error('Fetch Doctor Invoices Error:', error);
+      setInvoicesError(error.message || 'حدث خطأ أثناء تحميل الفواتير.');
+    } finally {
+      setLoadingInvoices(false);
+    }
+  };
   // الحالة الخاصة ببيانات الدكتور
   const [doctorData, setDoctorData] = useState({
   name: '', 
@@ -401,18 +469,126 @@ if (!doctorId) {
   return (
     <div style={{ padding: '20px', direction: 'rtl', fontFamily: 'Arial, sans-serif' }}>
       
-      {/* هيدر الصفحة */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+     {/* هيدر الصفحة */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
         <h2 style={{ color: '#2d6a4f', margin: 0 }}>لوحة تحكم الطبيب</h2>
-        <button 
-          onClick={() => setIsEditingProfile(!isEditingProfile)}
-          style={{ backgroundColor: isEditingProfile ? '#6c757d' : '#2d6a4f', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '8px', cursor: 'pointer' }}
-        >
-          {isEditingProfile ? 'العودة لجدول الحجوزات' : '⚙️ تعديل ملفي الشخصي'}
-        </button>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => {
+              if (showInvoices) {
+                setShowInvoices(false);
+              } else {
+                setIsEditingProfile(false);
+                setShowInvoices(true);
+                fetchDoctorInvoices();
+              }
+            }}
+            style={{ backgroundColor: showInvoices ? '#6c757d' : '#0f766e', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
+          >
+            {showInvoices ? 'العودة لجدول الحجوزات' : '🧾 الفواتير'}
+          </button>
+
+          <button 
+            type="button"
+            onClick={() => {
+              setShowInvoices(false);
+              setIsEditingProfile(!isEditingProfile);
+            }}
+            style={{ backgroundColor: isEditingProfile ? '#6c757d' : '#2d6a4f', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
+          >
+            {isEditingProfile ? 'العودة لجدول الحجوزات' : '⚙️ تعديل ملفي الشخصي'}
+          </button>
+        </div>
       </div>
 
-      { !isEditingProfile ? (
+      { showInvoices ? (
+        <div style={{ backgroundColor: '#fff', borderRadius: '14px', padding: '20px', boxShadow: '0 4px 15px rgba(0,0,0,0.08)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '15px' }}>
+            <div>
+              <h3 style={{ margin: 0, color: '#0f766e' }}>🧾 سجل الفواتير (آخر 6 فواتير)</h3>
+              <p style={{ margin: '5px 0 0', fontSize: '13px', color: '#64748b' }}>
+                الفواتير مرتبة من الأحدث بالأعلى إلى الأقدم بالأسفل
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchDoctorInvoices}
+              disabled={loadingInvoices}
+              style={{ backgroundColor: '#e2e8f0', color: '#0f172a', border: 'none', padding: '8px 16px', borderRadius: '8px', cursor: loadingInvoices ? 'wait' : 'pointer', fontWeight: 'bold' }}
+            >
+              {loadingInvoices ? 'جاري التحديث...' : '🔄 تحديث'}
+            </button>
+          </div>
+
+          {loadingInvoices ? (
+            <div style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>جاري تحميل الفواتير...</div>
+          ) : invoicesError ? (
+            <div style={{ textAlign: 'center', padding: '20px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '10px', fontWeight: 'bold' }}>
+              {invoicesError}
+            </div>
+          ) : invoices.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '35px', color: '#64748b', backgroundColor: '#f8fafc', borderRadius: '10px' }}>
+              لا توجد فواتير صادرة حالياً.
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', minWidth: '600px', borderCollapse: 'collapse', backgroundColor: '#fff' }}>
+                <thead>
+                  <tr style={{ backgroundColor: '#f0fdfa' }}>
+                    <th style={paddingStyle}>رقم الفاتورة</th>
+                    <th style={paddingStyle}>شهر الفاتورة</th>
+                    <th style={paddingStyle}>مبلغ الفاتورة</th>
+                    <th style={paddingStyle}>الدفع</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices.map((inv) => {
+                    const isPaid = inv.payment_status === 'paid';
+                    const monthLabel = `${arabicMonths[Number(inv.invoice_month)] || inv.invoice_month} ${inv.invoice_year}`;
+                    const paidAmount = Number(inv.paid_amount || 0);
+                    const outstanding = Number(inv.outstanding_amount || 0);
+
+                    return (
+                      <tr key={inv.id} style={{ borderBottom: '1px solid #eee' }}>
+                        <td style={{ ...paddingStyle, fontWeight: 'bold', color: '#0f172a' }}>
+                          #{inv.id}
+                        </td>
+                        <td style={{ ...paddingStyle, fontWeight: 'bold', color: '#334155' }}>
+                          {monthLabel}
+                        </td>
+                        <td style={{ ...paddingStyle, fontWeight: 'bold', color: '#047857' }}>
+                          {formatMoney(inv.invoice_total)} ج.م
+                          {!isPaid && paidAmount > 0 && (
+                            <div style={{ fontSize: '12px', color: '#b45309', marginTop: '4px' }}>
+                              المتبقي: {formatMoney(outstanding)} ج.م
+                            </div>
+                          )}
+                        </td>
+                        <td style={paddingStyle}>
+                          {isPaid ? (
+                            <span style={{ display: 'inline-block', padding: '7px 14px', borderRadius: '8px', backgroundColor: '#dcfce7', color: '#15803d', fontWeight: 'bold', fontSize: '13px' }}>
+                              ✅ مدفوعة
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPayInvoice(inv)}
+                              style={{ backgroundColor: '#1a73e8', color: '#fff', border: 'none', padding: '9px 18px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px' }}
+                            >
+                              💳 دفع الآن
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : !isEditingProfile ? (
         <>
           {/* --- كارت رابط الحجز المباشر --- */}
           <div style={{ 
@@ -716,6 +892,142 @@ if (!doctorId) {
           
         <button type="submit" style={saveBtn}>💾 حفظ التغييرات النهائية</button>
         </form>
+      )}
+
+      {/* نافذة خيارات الدفع */}
+      {selectedPayInvoice && (
+        <div
+          onClick={() => setSelectedPayInvoice(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 9999
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#fff',
+              borderRadius: '16px',
+              padding: '24px',
+              width: '100%',
+              maxWidth: '440px',
+              direction: 'rtl',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.2)'
+            }}
+          >
+            <h3 style={{ margin: '0 0 12px', color: '#0f766e', textAlign: 'center' }}>
+              💳 سداد الفاتورة #{selectedPayInvoice.id}
+            </h3>
+
+            <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '12px', marginBottom: '16px', fontSize: '14px', lineHeight: '1.9' }}>
+              <div><b>الشهر:</b> {arabicMonths[Number(selectedPayInvoice.invoice_month)] || selectedPayInvoice.invoice_month} {selectedPayInvoice.invoice_year}</div>
+              <div>
+                <b>المبلغ المطلوب:</b>{' '}
+                <span style={{ color: '#047857', fontWeight: 'bold' }}>
+                  {formatMoney(
+                    Number(selectedPayInvoice.outstanding_amount) > 0
+                      ? selectedPayInvoice.outstanding_amount
+                      : selectedPayInvoice.invoice_total
+                  )} ج.م
+                </span>
+              </div>
+            </div>
+
+            {/* إنستاباي */}
+            <div style={{ backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '10px', padding: '12px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+              <div>
+                <div style={{ fontWeight: 'bold', color: '#5b21b6', marginBottom: '4px' }}>⚡ إنستاباي (InstaPay)</div>
+                <div style={{ direction: 'ltr', textAlign: 'right', fontWeight: 'bold', fontSize: '16px', color: '#1e293b' }}>01225929828</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText('01225929828');
+                  alert('✅ تم نسخ رقم إنستاباي: 01225929828');
+                }}
+                style={{ backgroundColor: '#6d28d9', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', whiteSpace: 'nowrap' }}
+              >
+                نسخ الرقم
+              </button>
+            </div>
+
+            {/* فودافون كاش */}
+            <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '12px', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+              <div>
+                <div style={{ fontWeight: 'bold', color: '#b91c1c', marginBottom: '4px' }}>📱 فودافون كاش (Vodafone Cash)</div>
+                <div style={{ direction: 'ltr', textAlign: 'right', fontWeight: 'bold', fontSize: '16px', color: '#1e293b' }}>01032368436</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText('01032368436');
+                  alert('✅ تم نسخ رقم فودافون كاش: 01032368436');
+                }}
+                style={{ backgroundColor: '#dc2626', color: '#fff', border: 'none', padding: '8px 14px', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', whiteSpace: 'nowrap' }}
+              >
+                نسخ الرقم
+              </button>
+            </div>
+
+           <p style={{ fontSize: '13px', color: '#475569', textAlign: 'center', margin: '0 0 14px', lineHeight: '1.7' }}>
+              برجاء إرسال صورة إيصال التحويل عبر واتساب بعد السداد لتأكيد الفاتورة وتحديث حالتها إلى مدفوعة.
+            </p>
+
+            {(() => {
+              const amountToPay = formatMoney(
+                Number(selectedPayInvoice.outstanding_amount) > 0
+                  ? selectedPayInvoice.outstanding_amount
+                  : selectedPayInvoice.invoice_total
+              );
+              const invMonth = `${arabicMonths[Number(selectedPayInvoice.invoice_month)] || selectedPayInvoice.invoice_month} ${selectedPayInvoice.invoice_year}`;
+              const waText =
+                `السلام عليكم، تم تحويل قيمة فاتورة منصة دكتور EG.\n` +
+                `الطبيب: ${doctorData.name || ''}\n` +
+                `كود العيادة: ${doctorId}\n` +
+                `رقم الفاتورة: #${selectedPayInvoice.id}\n` +
+                `الشهر: ${invMonth}\n` +
+                `المبلغ: ${amountToPay} ج.م\n` +
+                `سأرفق صورة إيصال التحويل الآن.`;
+
+              return (
+                <a
+                  href={`https://wa.me/201147098744?text=${encodeURIComponent(waText)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    padding: '12px',
+                    marginBottom: '10px',
+                    backgroundColor: '#16a34a',
+                    color: '#fff',
+                    textAlign: 'center',
+                    textDecoration: 'none',
+                    borderRadius: '8px',
+                    fontWeight: 'bold',
+                    boxSizing: 'border-box'
+                  }}
+                >
+                  📲 إرسال إيصال الدفع عبر واتساب (01147098744)
+                </a>
+              );
+            })()}
+
+            <button
+              type="button"
+              onClick={() => setSelectedPayInvoice(null)}
+              style={{ width: '100%', padding: '11px', backgroundColor: '#e2e8f0', color: '#0f172a', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
+            >
+              إغلاق
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
