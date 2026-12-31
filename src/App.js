@@ -2917,6 +2917,7 @@ function AccountingPage({ doctors = [], appointments = [], adminToken, fetchData
   );
   const [discount, setDiscount] = React.useState(0);
   const [downloading, setDownloading] = React.useState(false);
+  const [sendingWhatsApp, setSendingWhatsApp] = React.useState(false);
     // حالات سجل الفواتير المحفوظة
   const [savedInvoices, setSavedInvoices] = React.useState([]);
   const [loadingInvoices, setLoadingInvoices] = React.useState(false);
@@ -3787,8 +3788,20 @@ const issueBulkInvoices = async () => {
 
         const checkData = await checkResponse.json();
 
+        if (checkResponse.status === 401) {
+          throw new Error('انتهت جلسة الأدمن، يرجى تسجيل الخروج وإعادة الدخول ثم المحاولة مرة أخرى.');
+        }
+
+        if (checkResponse.status === 401) {
+          throw new Error('انتهت جلسة الأدمن، يرجى تسجيل الخروج وإعادة الدخول ثم المحاولة مرة أخرى.');
+        }
+
         if (!checkResponse.ok || !checkData.success) {
-          throw new Error(checkData.error || 'تعذر التحقق من الفواتير السابقة.');
+          throw new Error(
+            checkData.error ||
+            checkData.message ||
+            `تعذر التحقق من الفواتير السابقة (HTTP ${checkResponse.status}).`
+          );
         }
 
         const alreadyExists = (checkData.invoices || []).some(
@@ -4377,8 +4390,7 @@ const downloadMonthlyReportExcel = () => {
   // إرسال رسالة واتساب
   // ==========================================
 
-  const sendWhatsApp = () => {
-
+const sendWhatsApp = async () => {
     if (!currentDoc) return;
 
     if (!whatsappPhone) {
@@ -4386,11 +4398,78 @@ const downloadMonthlyReportExcel = () => {
       return;
     }
 
-    window.open(
-      `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(finalMessage)}`,
-      '_blank',
-      'noopener,noreferrer'
-    );
+    // فتح نافذة واتساب فوراً لتفادي منع النوافذ المنبثقة
+    const waWindow = window.open('', '_blank');
+    if (waWindow) {
+      waWindow.document.write(
+        '<div dir="rtl" style="font-family:Arial,sans-serif;text-align:center;padding:50px;">⏳ جاري تجهيز نسخة الفاتورة PDF وفتح واتساب...</div>'
+      );
+    }
+
+    let messageToSend = finalMessage;
+
+    try {
+      setSendingWhatsApp(true);
+
+      if (invoiceRef.current) {
+        const html2pdfModule = await import('html2pdf.js');
+        const html2pdf = html2pdfModule.default || html2pdfModule;
+
+        if (document.fonts?.ready) {
+          await document.fonts.ready;
+        }
+
+        const pdfBlob = await html2pdf()
+          .set({
+            margin: [8, 7, 8, 7],
+            filename: `${invoiceNumber}.pdf`,
+            image: { type: 'jpeg', quality: 0.95 },
+            html2canvas: {
+              scale: 2,
+              useCORS: true,
+              backgroundColor: '#ffffff',
+              scrollY: 0
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.invoice-summary'] }
+          })
+          .from(invoiceRef.current)
+          .outputPdf('blob');
+
+        const formData = new FormData();
+        formData.append('file', pdfBlob, `${invoiceNumber}.pdf`);
+        formData.append('filename', invoiceNumber || `invoice_${currentDoc.id}`);
+
+        const uploadRes = await fetch(
+          'https://www.doctoreg.online/backend/api/accounting/invoices/upload-pdf',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${adminToken}`
+            },
+            body: formData
+          }
+        );
+
+        const uploadData = await uploadRes.json();
+
+        if (uploadRes.ok && uploadData?.success && uploadData?.url) {
+          messageToSend = `${finalMessage}\n\n📄 رابط تحميل نسخة الفاتورة PDF:\n${uploadData.url}`;
+        }
+      }
+    } catch (error) {
+      console.error('خطأ رفع PDF الفاتورة لواتساب:', error);
+    } finally {
+      setSendingWhatsApp(false);
+    }
+
+    const waUrl = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(messageToSend)}`;
+
+    if (waWindow) {
+      waWindow.location.href = waUrl;
+    } else {
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   // ==========================================
@@ -5632,13 +5711,12 @@ const downloadMonthlyReportExcel = () => {
                 direction: 'rtl'
               }}>
                 <thead>
-                 <tr>
+                <tr>
                    <th style={styles.th}>#</th>
                    <th style={styles.th}>اسم المريض</th>
                    <th style={styles.th}>تاريخ الحجز</th>
-                   <th style={styles.th}>الحالة</th>
                    <th style={styles.th}>قيمة الكشف المحتسبة</th>
-                   <th style={styles.th}>تسجيل الحضور</th>
+                   <th style={styles.th} data-html2canvas-ignore="true">تسجيل الحضور</th>
                  </tr>
                </thead>
 
@@ -5647,7 +5725,7 @@ const downloadMonthlyReportExcel = () => {
                  {doctorAppointments.length === 0 ? (
                    <tr>
                      <td
-                       colSpan={6}
+                       colSpan={5}
                        style={{ ...styles.td, textAlign: 'center', padding: '25px' }}
                      >
                         لا توجد حجوزات لهذا الطبيب خلال الفترة المحددة.
@@ -5680,26 +5758,12 @@ const downloadMonthlyReportExcel = () => {
                               : '—'}
                           </td>
 
-                          <td style={styles.td}>
-                            <span style={{
-                              display: 'inline-block',
-                              padding: '4px 8px',
-                              borderRadius: '7px',
-                              background: status.background,
-                              color: status.color,
-                              fontWeight: '800',
-                              fontSize: '11px'
-                            }}>
-                              {status.label}
-                            </span>
-                          </td>
-
-                          <td style={styles.td}>
+                         <td style={styles.td}>
                          {status.completed
                            ? `${money(consultationFee)} ج.م`
                            : 'غير محتسب'}
                        </td>
-                       <td style={{ ...styles.td, whiteSpace: 'nowrap' }}>
+                       <td style={{ ...styles.td, whiteSpace: 'nowrap' }} data-html2canvas-ignore="true">
                          <div style={{ display: 'inline-flex', gap: '5px' }}>
                            <button
                              type="button"
@@ -5884,21 +5948,24 @@ const downloadMonthlyReportExcel = () => {
 </button>
 
 
-            <button
+           <button
               type="button"
               onClick={sendWhatsApp}
+              disabled={sendingWhatsApp}
               style={{
                 padding: '14px 24px',
-                background: '#16a34a',
+                background: sendingWhatsApp ? '#94a3b8' : '#16a34a',
                 color: '#fff',
                 border: 'none',
                 borderRadius: '10px',
-                cursor: 'pointer',
+                cursor: sendingWhatsApp ? 'wait' : 'pointer',
                 fontWeight: '800',
                 fontSize: '15px'
               }}
             >
-              💬 إرسال ملخص الفاتورة واتساب
+              {sendingWhatsApp
+                ? '⏳ جاري تجهيز PDF وفتح واتساب...'
+                : '💬 إرسال الفاتورة PDF + الملخص واتساب'}
             </button>
 
           </div>

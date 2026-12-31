@@ -138,6 +138,149 @@ const DoctorDashboard = ({ doctorId }) => {
   const [loadingInvoices, setLoadingInvoices] = useState(false);
   const [invoicesError, setInvoicesError] = useState('');
   const [selectedPayInvoice, setSelectedPayInvoice] = useState(null);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState(null);
+
+  const escapeHtml = (value) =>
+    String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const downloadDoctorInvoicePDF = async (inv) => {
+    const token = getDoctorToken();
+    if (!token) {
+      alert('يرجى تسجيل الخروج وإعادة تسجيل الدخول لتحميل الفاتورة.');
+      return;
+    }
+
+    let container = null;
+
+    try {
+      setDownloadingInvoiceId(inv.id);
+
+      const response = await fetch(
+        `https://www.doctoreg.online/backend/api/doctor/invoices/${inv.id}/details`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store'
+        }
+      );
+
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data?.error || 'تعذر جلب تفاصيل الفاتورة');
+      }
+
+      const invoice = data.invoice || inv;
+      const doc = data.doctor || doctorData;
+      const apps = Array.isArray(data.appointments) ? data.appointments : [];
+      const monthLabel = `${arabicMonths[Number(invoice.invoice_month)] || invoice.invoice_month} ${invoice.invoice_year}`;
+      const fileCode = `DOC-${invoice.invoice_year}${String(invoice.invoice_month).padStart(2, '0')}-${invoice.doctor_id}`;
+      const statusLabel = invoice.payment_status === 'paid' ? 'مدفوعة' : 'غير مدفوعة';
+
+      const rowsHtml = apps.length === 0
+        ? `<tr><td colspan="4" style="padding:14px;text-align:center;color:#64748b;border:1px solid #e2e8f0;">لا توجد كشوفات مكتملة مسجلة لهذه الفترة.</td></tr>`
+        : apps.map((app, index) => {
+            const appDate = app.booking_date
+              ? new Date(app.booking_date).toLocaleDateString('ar-EG')
+              : '—';
+            const feeVal = app.price ?? doc?.fee ?? 0;
+            return `
+              <tr>
+                <td style="padding:9px;border:1px solid #e2e8f0;text-align:center;">${index + 1}</td>
+                <td style="padding:9px;border:1px solid #e2e8f0;text-align:right;">${escapeHtml(app.patient_name || 'غير مسجل')}</td>
+                <td style="padding:9px;border:1px solid #e2e8f0;text-align:center;">${escapeHtml(appDate)}</td>
+                <td style="padding:9px;border:1px solid #e2e8f0;text-align:center;">${formatMoney(feeVal)} ج.م</td>
+              </tr>
+            `;
+          }).join('');
+
+      container = document.createElement('div');
+      container.setAttribute('dir', 'rtl');
+      container.style.position = 'fixed';
+      container.style.left = '-9999px';
+      container.style.top = '0';
+      container.style.width = '760px';
+      container.style.background = '#ffffff';
+      container.style.padding = '28px';
+      container.style.color = '#0f172a';
+      container.style.fontFamily = 'Arial, sans-serif';
+
+      container.innerHTML = `
+        <div style="border-bottom:3px solid #0f766e;padding-bottom:14px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div>
+            <h2 style="margin:0;color:#0f766e;font-size:22px;">فاتورة مستحقات منصة دكتور EG</h2>
+            <div style="color:#475569;font-size:13px;margin-top:6px;">الطبيب: <b>${escapeHtml(doc?.name || '')}</b></div>
+            <div style="color:#475569;font-size:13px;margin-top:3px;">كود العيادة: <b>${escapeHtml(invoice.doctor_id)}</b>${doc?.specialty ? ` | التخصص: ${escapeHtml(doc.specialty)}` : ''}</div>
+          </div>
+          <div style="text-align:left;font-size:13px;color:#334155;line-height:1.8;">
+            <div>رقم الفاتورة: <b>#${escapeHtml(invoice.id)}</b></div>
+            <div>الفترة: <b>${escapeHtml(monthLabel)}</b></div>
+            <div>الحالة: <b style="color:${invoice.payment_status === 'paid' ? '#15803d' : '#b91c1c'};">${statusLabel}</b></div>
+          </div>
+        </div>
+
+        <h3 style="margin:0 0 10px;font-size:15px;color:#0f172a;">📋 الكشوفات المكتملة خلال الشهر (${apps.length})</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:18px;">
+          <thead>
+            <tr style="background:#f0fdfa;">
+              <th style="padding:10px;border:1px solid #cbd5e1;text-align:center;">#</th>
+              <th style="padding:10px;border:1px solid #cbd5e1;text-align:right;">اسم المريض</th>
+              <th style="padding:10px;border:1px solid #cbd5e1;text-align:center;">تاريخ الحجز</th>
+              <th style="padding:10px;border:1px solid #cbd5e1;text-align:center;">قيمة الكشف</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;max-width:360px;margin-right:auto;font-size:14px;line-height:2;">
+          <div style="display:flex;justify-content:space-between;"><span>إجمالي الفاتورة:</span><b>${formatMoney(invoice.invoice_total)} ج.م</b></div>
+          ${Number(invoice.paid_amount) > 0 ? `<div style="display:flex;justify-content:space-between;"><span>المدفوع:</span><b style="color:#15803d;">${formatMoney(invoice.paid_amount)} ج.م</b></div>` : ''}
+          ${Number(invoice.outstanding_amount) > 0 && invoice.payment_status !== 'paid' ? `<div style="display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;padding-top:6px;margin-top:6px;"><span>المتبقي للسداد:</span><b style="color:#0369a1;">${formatMoney(invoice.outstanding_amount)} ج.م</b></div>` : ''}
+        </div>
+
+        ${invoice.notes ? `<div style="margin-top:12px;font-size:12px;color:#475569;"><b>تفاصيل:</b> ${escapeHtml(invoice.notes)}</div>` : ''}
+
+        <div style="margin-top:18px;border-top:1px solid #e2e8f0;padding-top:12px;font-size:12px;color:#475569;line-height:1.9;">
+          <b>طرق السداد:</b><br/>
+          فودافون كاش: 01032368436<br/>
+          إنستاباي: 01225929828<br/>
+          إرسال إيصال التحويل واتساب: 01147098744
+        </div>
+      `;
+
+      document.body.appendChild(container);
+
+      const html2pdfModule = await import('html2pdf.js');
+      const html2pdf = html2pdfModule.default || html2pdfModule;
+
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+
+      await html2pdf()
+        .set({
+          margin: [8, 7, 8, 7],
+          filename: `${fileCode}.pdf`,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollY: 0 },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
+        })
+        .from(container)
+        .save();
+    } catch (error) {
+      console.error('Doctor PDF Download Error:', error);
+      alert(error.message || 'تعذر تحميل الفاتورة PDF، حاول مرة أخرى.');
+    } finally {
+      if (container && container.parentNode) {
+        container.parentNode.removeChild(container);
+      }
+      setDownloadingInvoiceId(null);
+    }
+  };
 
   const arabicMonths = [
     '', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
@@ -539,6 +682,7 @@ if (!doctorId) {
                     <th style={paddingStyle}>رقم الفاتورة</th>
                     <th style={paddingStyle}>شهر الفاتورة</th>
                     <th style={paddingStyle}>مبلغ الفاتورة</th>
+                    <th style={paddingStyle}>الفاتورة PDF</th>
                     <th style={paddingStyle}>الدفع</th>
                   </tr>
                 </thead>
@@ -564,6 +708,26 @@ if (!doctorId) {
                               المتبقي: {formatMoney(outstanding)} ج.م
                             </div>
                           )}
+                        </td>
+                        <td style={paddingStyle}>
+                          <button
+                            type="button"
+                            onClick={() => downloadDoctorInvoicePDF(inv)}
+                            disabled={downloadingInvoiceId === inv.id}
+                            style={{
+                              backgroundColor: downloadingInvoiceId === inv.id ? '#94a3b8' : '#0284c7',
+                              color: '#fff',
+                              border: 'none',
+                              padding: '8px 14px',
+                              borderRadius: '8px',
+                              cursor: downloadingInvoiceId === inv.id ? 'wait' : 'pointer',
+                              fontWeight: 'bold',
+                              fontSize: '12px',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {downloadingInvoiceId === inv.id ? '⏳ جاري التحميل...' : '📄 تحميل PDF'}
+                          </button>
                         </td>
                         <td style={paddingStyle}>
                           {isPaid ? (
