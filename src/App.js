@@ -4109,8 +4109,10 @@ const sendRowWhatsApp = async row => {
     );
   }
 
-  let messageToSend = rowMessage;
+ let messageToSend = rowMessage;
+  let wrapper = null;
   let container = null;
+  const prevScrollY = window.scrollY;
 
   try {
     setSendingRowDoctorId(String(row.doctorId));
@@ -4145,16 +4147,24 @@ const sendRowWhatsApp = async row => {
             })
             .join('');
 
+    wrapper = document.createElement('div');
+    wrapper.style.position = 'relative';
+    wrapper.style.width = '100%';
+    wrapper.style.background = '#f8fafc';
+    wrapper.style.padding = '16px';
+    wrapper.style.boxSizing = 'border-box';
+    wrapper.style.zIndex = '99999';
+
     container = document.createElement('div');
     container.setAttribute('dir', 'rtl');
-    container.style.position = 'fixed';
-    container.style.left = '-9999px';
-    container.style.top = '0';
     container.style.width = '760px';
+    container.style.maxWidth = '100%';
+    container.style.margin = '0 auto';
     container.style.background = '#ffffff';
     container.style.padding = '28px';
     container.style.color = '#0f172a';
-    container.style.fontFamily = 'Arial, sans-serif';
+    container.style.fontFamily = 'Tahoma, Arial, sans-serif';
+    container.style.boxSizing = 'border-box';
 
     container.innerHTML = `
       <div style="border-bottom:3px solid #0f766e;padding-bottom:14px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
@@ -4200,7 +4210,9 @@ const sendRowWhatsApp = async row => {
       </div>
     `;
 
-    document.body.appendChild(container);
+   wrapper.appendChild(container);
+    document.body.insertBefore(wrapper, document.body.firstChild);
+    window.scrollTo(0, 0);
 
     const html2pdfModule = await import('html2pdf.js');
     const html2pdf = html2pdfModule.default || html2pdfModule;
@@ -4208,6 +4220,10 @@ const sendRowWhatsApp = async row => {
     if (document.fonts?.ready) {
       await document.fonts.ready;
     }
+
+    await new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))
+    );
 
     const pdfBlob = await html2pdf()
       .set({
@@ -4218,6 +4234,7 @@ const sendRowWhatsApp = async row => {
           scale: 2,
           useCORS: true,
           backgroundColor: '#ffffff',
+          scrollX: 0,
           scrollY: 0
         },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
@@ -4249,9 +4266,10 @@ const sendRowWhatsApp = async row => {
   } catch (error) {
     console.error(`خطأ تجهيز PDF للطبيب ${row.doctorId}:`, error);
   } finally {
-    if (container && container.parentNode) {
-      container.parentNode.removeChild(container);
+    if (wrapper && wrapper.parentNode) {
+      wrapper.parentNode.removeChild(wrapper);
     }
+    window.scrollTo(0, prevScrollY);
     setSendingRowDoctorId(null);
   }
 
