@@ -2933,6 +2933,7 @@ const [doctorDiscounts, setDoctorDiscounts] = React.useState({});
 const [issuingBulkInvoices, setIssuingBulkInvoices] = React.useState(false);
 const [bulkIssueResults, setBulkIssueResults] = React.useState(null);
 const [issuingRowDoctorId, setIssuingRowDoctorId] = React.useState(null);
+const [sendingRowDoctorId, setSendingRowDoctorId] = React.useState(null);
 const [downloadingMonthlyReport, setDownloadingMonthlyReport] = React.useState(false);
 // ==========================================
 // 🟢 علامات السداد اليدوية - محلية على الجهاز فقط
@@ -4039,7 +4040,229 @@ const issueSingleRowInvoice = async row => {
     setIssuingRowDoctorId(null);
   }
 };
+// ==========================================
+// 💬 إرسال الفاتورة PDF + الملخص واتساب من صف العيادة مباشرة
+// ==========================================
 
+const escapeInvoiceHtml = value =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const sendRowWhatsApp = async row => {
+  const doc = row.doctor;
+  if (!doc) return;
+
+  const rawPhone = String(
+    doc.clinic_whatsapp ||
+    doc.clinic_mobile ||
+    doc.personal_mobile ||
+    doc.mobile ||
+    ''
+  ).replace(/\D/g, '');
+
+  const waPhone = !rawPhone
+    ? ''
+    : rawPhone.startsWith('20')
+    ? rawPhone
+    : rawPhone.startsWith('0')
+    ? `20${rawPhone.slice(1)}`
+    : rawPhone;
+
+  if (!waPhone) {
+    alert(`لا يوجد رقم واتساب مسجل للطبيب: ${row.doctorName}`);
+    return;
+  }
+
+  const rowInvoiceNumber = `DOC-${selectedYear}${String(selectedMonth).padStart(2, '0')}-${row.doctorId}`;
+  const roundedFinal = Number(Number(row.finalAmount || 0).toFixed(2));
+
+  const rowMessage =
+    `🧾 فاتورة مستحقات دكتور EG\n\n` +
+    `رقم الفاتورة: ${rowInvoiceNumber}\n` +
+    `الطبيب: ${row.doctorName}\n` +
+    `كود الطبيب: ${row.doctorId}\n` +
+    `الفترة: ${monthName} ${selectedYear}\n\n` +
+    `إجمالي الحجوزات: ${row.total}\n` +
+    `الحجوزات المكتملة: ${row.completed}\n` +
+    `الحجوزات المعلقة: ${row.pending}\n` +
+    `الحجوزات الغائبة: ${row.absent}\n\n` +
+    `إجمالي الكشوفات المكتملة: ${money(row.totalAmount)} ج.م\n` +
+    `مستحقات المنصة ${row.commissionPercent}%: ${money(row.platformFee)} ج.م\n` +
+    (Number(row.discountAmount) > 0
+      ? `خصم الإدارة ${row.discountRate}%: ${money(row.discountAmount)} ج.م\n`
+      : '') +
+    `✅ صافي المستحق للمنصة: ${money(roundedFinal)} ج.م\n\n` +
+    `طرق السداد:\n` +
+    `فودافون كاش: 01032368436\n` +
+    `إنستاباي: 01225929828\n\n` +
+    `برجاء إرسال صورة إيصال التحويل بعد السداد على واتساب: 01147098744`;
+
+  // فتح نافذة واتساب فوراً لتفادي منع النوافذ المنبثقة
+  const waWindow = window.open('', '_blank');
+  if (waWindow) {
+    waWindow.document.write(
+      '<div dir="rtl" style="font-family:Arial,sans-serif;text-align:center;padding:50px;">⏳ جاري تجهيز نسخة الفاتورة PDF وفتح واتساب...</div>'
+    );
+  }
+
+  let messageToSend = rowMessage;
+  let container = null;
+
+  try {
+    setSendingRowDoctorId(String(row.doctorId));
+
+    const completedRows = monthlyAppointments
+      .filter(
+        app =>
+          String(app.doctor_id) === String(row.doctorId) &&
+          getStatus(app.status).completed
+      )
+      .sort((a, b) => getAppointmentDate(a) - getAppointmentDate(b));
+
+    const tableRowsHtml =
+      completedRows.length === 0
+        ? `<tr><td colspan="4" style="padding:14px;text-align:center;color:#64748b;border:1px solid #e2e8f0;">لا توجد كشوفات مكتملة لهذه الفترة.</td></tr>`
+        : completedRows
+            .map((app, index) => {
+              const appDate = getAppointmentDate(app);
+              const dateText = appDate
+                ? appDate.toLocaleDateString('ar-EG')
+                : '—';
+              const patientName = app.patient_name || app.name || 'غير مسجل';
+
+              return `
+                <tr>
+                  <td style="padding:9px;border:1px solid #e2e8f0;text-align:center;">${index + 1}</td>
+                  <td style="padding:9px;border:1px solid #e2e8f0;text-align:right;">${escapeInvoiceHtml(patientName)}</td>
+                  <td style="padding:9px;border:1px solid #e2e8f0;text-align:center;">${escapeInvoiceHtml(dateText)}</td>
+                  <td style="padding:9px;border:1px solid #e2e8f0;text-align:center;">${money(row.fee)} ج.م</td>
+                </tr>
+              `;
+            })
+            .join('');
+
+    container = document.createElement('div');
+    container.setAttribute('dir', 'rtl');
+    container.style.position = 'fixed';
+    container.style.left = '-9999px';
+    container.style.top = '0';
+    container.style.width = '760px';
+    container.style.background = '#ffffff';
+    container.style.padding = '28px';
+    container.style.color = '#0f172a';
+    container.style.fontFamily = 'Arial, sans-serif';
+
+    container.innerHTML = `
+      <div style="border-bottom:3px solid #0f766e;padding-bottom:14px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div>
+          <h2 style="margin:0;color:#0f766e;font-size:22px;">فاتورة مستحقات منصة دكتور EG</h2>
+          <div style="color:#475569;font-size:13px;margin-top:6px;">الطبيب: <b>${escapeInvoiceHtml(row.doctorName)}</b></div>
+          <div style="color:#475569;font-size:13px;margin-top:3px;">كود العيادة: <b>${escapeInvoiceHtml(row.doctorId)}</b></div>
+        </div>
+        <div style="text-align:left;font-size:13px;color:#334155;line-height:1.8;">
+          <div>رقم الفاتورة: <b>${escapeInvoiceHtml(rowInvoiceNumber)}</b></div>
+          <div>الفترة: <b>${escapeInvoiceHtml(monthName)} ${escapeInvoiceHtml(selectedYear)}</b></div>
+        </div>
+      </div>
+
+      <h3 style="margin:0 0 10px;font-size:15px;color:#0f172a;">📋 الكشوفات المكتملة خلال الشهر (${completedRows.length})</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:18px;">
+        <thead>
+          <tr style="background:#f0fdfa;">
+            <th style="padding:10px;border:1px solid #cbd5e1;text-align:center;">#</th>
+            <th style="padding:10px;border:1px solid #cbd5e1;text-align:right;">اسم المريض</th>
+            <th style="padding:10px;border:1px solid #cbd5e1;text-align:center;">تاريخ الحجز</th>
+            <th style="padding:10px;border:1px solid #cbd5e1;text-align:center;">قيمة الكشف</th>
+          </tr>
+        </thead>
+        <tbody>${tableRowsHtml}</tbody>
+      </table>
+
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;max-width:380px;margin-right:auto;font-size:14px;line-height:2;">
+        <div style="display:flex;justify-content:space-between;"><span>إجمالي الكشوفات المكتملة:</span><b>${money(row.totalAmount)} ج.م</b></div>
+        <div style="display:flex;justify-content:space-between;"><span>عمولة المنصة (${row.commissionPercent}%):</span><b>${money(row.platformFee)} ج.م</b></div>
+        ${Number(row.discountAmount) > 0 ? `<div style="display:flex;justify-content:space-between;"><span>خصم الإدارة (${row.discountRate}%):</span><b style="color:#dc2626;">- ${money(row.discountAmount)} ج.م</b></div>` : ''}
+        <div style="display:flex;justify-content:space-between;border-top:2px solid #0284c7;padding-top:6px;margin-top:6px;color:#0369a1;font-weight:800;">
+          <span>صافي مستحقات المنصة:</span>
+          <span>${money(roundedFinal)} ج.م</span>
+        </div>
+      </div>
+
+      <div style="margin-top:18px;border-top:1px solid #e2e8f0;padding-top:12px;font-size:12px;color:#475569;line-height:1.9;">
+        <b>طرق السداد:</b><br/>
+        فودافون كاش: 01032368436<br/>
+        إنستاباي: 01225929828<br/>
+        إرسال إيصال التحويل واتساب: 01147098744
+      </div>
+    `;
+
+    document.body.appendChild(container);
+
+    const html2pdfModule = await import('html2pdf.js');
+    const html2pdf = html2pdfModule.default || html2pdfModule;
+
+    if (document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+
+    const pdfBlob = await html2pdf()
+      .set({
+        margin: [8, 7, 8, 7],
+        filename: `${rowInvoiceNumber}.pdf`,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          scrollY: 0
+        },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
+      })
+      .from(container)
+      .outputPdf('blob');
+
+    const formData = new FormData();
+    formData.append('file', pdfBlob, `${rowInvoiceNumber}.pdf`);
+    formData.append('filename', rowInvoiceNumber);
+
+    const uploadRes = await fetch(
+      'https://www.doctoreg.online/backend/api/accounting/invoices/upload-pdf',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${adminToken}`
+        },
+        body: formData
+      }
+    );
+
+    const uploadData = await uploadRes.json();
+
+    if (uploadRes.ok && uploadData?.success && uploadData?.url) {
+      messageToSend = `${rowMessage}\n\n📄 رابط تحميل نسخة الفاتورة PDF:\n${uploadData.url}`;
+    }
+  } catch (error) {
+    console.error(`خطأ تجهيز PDF للطبيب ${row.doctorId}:`, error);
+  } finally {
+    if (container && container.parentNode) {
+      container.parentNode.removeChild(container);
+    }
+    setSendingRowDoctorId(null);
+  }
+
+  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(messageToSend)}`;
+
+  if (waWindow) {
+    waWindow.location.href = waUrl;
+  } else {
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  }
+};
 // ==========================================
 // 💸 تسجيل تحويل مالي لفاتورة محددة
 // ==========================================
@@ -5140,6 +5363,7 @@ const sendWhatsApp = async () => {
           <th style={styles.th}>الخصم %</th>
           <th style={styles.th}>صافي الفاتورة</th>
           <th style={styles.th}>إصدار فردي</th>
+          <th style={styles.th}>إرسال</th>
           <th style={styles.th}>حالة السداد</th>
         </tr>
       </thead>
@@ -5258,6 +5482,50 @@ const sendWhatsApp = async () => {
                       : isIssuingThisRow
                       ? '⏳ جاري...'
                       : '🧾 إصدار فاتورة'}
+                  </button>
+                );
+              })()}
+            </td>
+
+            <td style={styles.td}>
+              {(() => {
+                const isSendingThisRow =
+                  String(sendingRowDoctorId) === String(row.doctorId);
+                const roundedAmount = Number(
+                  Number(row.finalAmount || 0).toFixed(2)
+                );
+                const canSend =
+                  row.completed > 0 &&
+                  roundedAmount > 0 &&
+                  sendingRowDoctorId === null;
+
+                return (
+                  <button
+                    type="button"
+                    onClick={() => sendRowWhatsApp(row)}
+                    disabled={!canSend}
+                    style={{
+                      padding: '7px 12px',
+                      border: 'none',
+                      borderRadius: '8px',
+                      background: isSendingThisRow
+                        ? '#94a3b8'
+                        : canSend
+                        ? '#16a34a'
+                        : '#cbd5e1',
+                      color: canSend || isSendingThisRow ? '#fff' : '#64748b',
+                      fontWeight: '800',
+                      fontSize: '12px',
+                      cursor: isSendingThisRow
+                        ? 'wait'
+                        : canSend
+                        ? 'pointer'
+                        : 'not-allowed',
+                      whiteSpace: 'nowrap',
+                      minWidth: '88px'
+                    }}
+                  >
+                    {isSendingThisRow ? '⏳ جاري...' : '💬 إرسال'}
                   </button>
                 );
               })()}
