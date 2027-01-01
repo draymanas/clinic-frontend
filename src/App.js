@@ -769,6 +769,63 @@ const handleOrderChange = async (id, newOrder) => {
   }
 };
 
+const handleSendWelcomeWhatsApp = (doctor) => {
+  const normalizeEgyptianPhone = (value) => {
+    let digits = String(value || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0020')) digits = digits.slice(2);
+    if (digits.startsWith('20')) return digits;
+    if (digits.startsWith('0')) return `20${digits.slice(1)}`;
+    if (digits.length === 10 && digits.startsWith('1')) return `20${digits}`;
+    return digits;
+  };
+
+  const isEgyptianMobile = (value) => {
+    const digits = String(value || '').replace(/\D/g, '');
+    return (
+      /^01[0125]\d{8}$/.test(digits) ||
+      /^201[0125]\d{8}$/.test(digits) ||
+      /^00201[0125]\d{8}$/.test(digits) ||
+      /^1[0125]\d{8}$/.test(digits)
+    );
+  };
+
+  const clinicPhone = doctor?.clinic_whatsapp || doctor?.mobile || '';
+  const personalPhone = doctor?.personal_mobile || '';
+
+  // يرسل لرقم العيادة أولاً، ولو كان أرضياً أو فارغاً يتحول تلقائياً للموبايل الشخصي
+  const targetRawPhone = isEgyptianMobile(clinicPhone)
+    ? clinicPhone
+    : isEgyptianMobile(personalPhone)
+    ? personalPhone
+    : clinicPhone || personalPhone;
+
+  const waPhone = normalizeEgyptianPhone(targetRawPhone);
+  if (!waPhone) {
+    alert(`لا يوجد رقم موبايل مسجل للطبيب: ${doctor?.name || ''}`);
+    return;
+  }
+
+  const loginPhone = doctor?.mobile || doctor?.personal_mobile || '';
+
+  const message =
+    `مرحباً د. ${doctor?.name || ''} 🌟\n\n` +
+    `يسعدنا إبلاغكم بأنه تم قبول وتفعيل حسابكم بنجاح على موقع *دكتور EG* ✅\n\n` +
+    `🔐 *بيانات الدخول إلى لوحة التحكم:*\n` +
+    `• كود الطبيب: ${doctor?.id}\n` +
+    `• رقم الموبايل: ${loginPhone}\n` +
+    `• كلمة المرور الافتراضية: 1234 (أو كلمة المرور التي اخترتها عند التسجيل)\n\n` +
+    `🌐 *رابط الموقع:*\n` +
+    `https://www.doctoreg.online/\n\n` +
+    `📲 *رابط تحميل التطبيق على جوجل بلاي:*\n` +
+    `https://play.google.com/store/apps/details?id=com.doctorplatform.app&pcampaignid=web_share\n\n` +
+    `مع تمنياتنا لكم بدوام التوفيق،\n` +
+    `فريق دكتور EG`;
+
+  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`;
+  window.open(waUrl, '_blank', 'noopener,noreferrer');
+};
+
   // الرد على الاستشارة
  // ==========================================
 // 🩺 حفظ / نشر استشارة
@@ -1450,7 +1507,7 @@ const filteredAdminDoctors = (doctors || [])
 
            {/* جدول الأطباء */}
             <div style={{ background: '#fff', borderRadius: '16px', overflowX: 'auto', boxShadow: '0 4px 15px rgba(0,0,0,0.04)' }}>
-             <table style={{ width: '100%', minWidth: '920px', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'right' }}>
+             <table style={{ width: '100%', minWidth: '1020px', tableLayout: 'fixed', borderCollapse: 'collapse', textAlign: 'right' }}>
                 <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                   <tr>
                     <th style={{ padding: '14px 14px', color: '#475569', width: '190px', textAlign: 'right' }}>الدكتور</th>
@@ -1459,7 +1516,7 @@ const filteredAdminDoctors = (doctors || [])
                     <th style={{ padding: '14px 10px', color: '#475569', textAlign: 'center', width: '75px', whiteSpace: 'nowrap' }}>مميز ⭐</th>
                     <th style={{ padding: '14px 10px', color: '#475569', textAlign: 'center', width: '115px', whiteSpace: 'nowrap' }}>الحالة</th>
                     <th style={{ padding: '14px 10px', color: '#475569', textAlign: 'center', width: '80px', whiteSpace: 'nowrap' }}>الترتيب</th>
-                    <th style={{ padding: '14px 12px', color: '#475569', textAlign: 'center', width: '215px', whiteSpace: 'nowrap' }}>الإجراء</th>
+                    <th style={{ padding: '14px 12px', color: '#475569', textAlign: 'center', width: '305px', whiteSpace: 'nowrap' }}>الإجراء</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1521,7 +1578,7 @@ const filteredAdminDoctors = (doctors || [])
                       </td>
                      <td style={{ textAlign: 'center', padding: '14px 12px', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px', flexWrap: 'nowrap' }}>
-                          <button
+                        <button
                             onClick={() => handleToggle(d.id, !d.is_active)}
                             style={{
                               background: d.is_active ? '#f59e0b' : '#10b981',
@@ -1535,6 +1592,23 @@ const filteredAdminDoctors = (doctors || [])
                             }}
                           >
                             {d.is_active ? 'إيقاف' : 'تفعيل'}
+                          </button>
+                          <button
+                            onClick={() => handleSendWelcomeWhatsApp(d)}
+                            disabled={!d.mobile && !d.personal_mobile && !d.clinic_whatsapp}
+                            title="إرسال رسالة الترحيب وبيانات الدخول عبر واتساب"
+                            style={{
+                              background: (d.mobile || d.personal_mobile || d.clinic_whatsapp) ? '#25D366' : '#cbd5e1',
+                              color: '#fff',
+                              border: 'none',
+                              padding: '6px 12px',
+                              borderRadius: '8px',
+                              cursor: (d.mobile || d.personal_mobile || d.clinic_whatsapp) ? 'pointer' : 'not-allowed',
+                              fontWeight: 'bold',
+                              fontSize: '13px'
+                            }}
+                          >
+                            💬 إرسال
                           </button>
                           <button
                             onClick={() => handleSuspendToggle(d.id, !d.is_suspended)}
