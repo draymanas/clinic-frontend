@@ -4,8 +4,8 @@ import React, { useEffect, useState } from 'react';
 import AdSenseUnit from './AdSenseUnit';
 
 // ضع هنا رقم وحدة العرض الرئيسية، ورقم وحدة In-feed المنفصلة لاحقًا بعد إنشائها من لوحة AdSense
-const ARTICLES_TOP_AD_SLOT = '6758833972';
-const ARTICLES_FEED_AD_SLOT = '6758833972';
+const ARTICLES_TOP_AD_SLOT = '3718372125';
+const ARTICLES_FEED_AD_SLOT = '1938386592';
 const ARTICLES_FEED_AD_INTERVAL = 5;
 
 export default function MedicalArticles() {

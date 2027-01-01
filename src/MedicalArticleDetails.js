@@ -566,8 +566,8 @@ const renderContentBlock = (block, index) => {
 
             {(() => {
               // عند إنشاء وحدة In-Article منفصلة في AdSense، ضع رقمها هنا مع format="fluid" و layout="in-article"
-              const IN_ARTICLE_AD_SLOT = '6758833972';
-              const BOTTOM_ARTICLE_AD_SLOT = '6758833972';
+              const IN_ARTICLE_AD_SLOT = '6061318640';
+const BOTTOM_ARTICLE_AD_SLOT = '6061318640';
               const firstAdBlockIndex =
                 contentBlocks.length < 3
                   ? -1
