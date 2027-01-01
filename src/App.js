@@ -2923,6 +2923,53 @@ function AccountingPage({ doctors = [], appointments = [], adminToken, fetchData
   const [loadingInvoices, setLoadingInvoices] = React.useState(false);
   const [invoicesError, setInvoicesError] = React.useState('');
   const [issuingInvoice, setIssuingInvoice] = React.useState(false);
+  const [invoiceLogFilter, setInvoiceLogFilter] = React.useState('all');
+  const [updatingClaimId, setUpdatingClaimId] = React.useState(null);
+
+  const getInvoiceManualKey = (invoice) =>
+    `${invoice.invoice_year}-${String(invoice.invoice_month).padStart(2, '0')}-${invoice.doctor_id}`;
+
+  const toggleInvoiceClaimStatus = async (invoice) => {
+    const currentClaimed = invoice.is_claimed !== false;
+    const nextClaimed = !currentClaimed;
+
+    try {
+      setUpdatingClaimId(invoice.id);
+
+      const response = await fetch(
+        `https://www.doctoreg.online/backend/api/accounting/invoices/${invoice.id}/claim`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`
+          },
+          body: JSON.stringify({ is_claimed: nextClaimed })
+        }
+      );
+
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data?.error || data?.message || 'تعذر حفظ حالة المطالبة');
+      }
+
+      setSavedInvoices(prev =>
+        prev.map(item =>
+          item.id === invoice.id ? { ...item, is_claimed: nextClaimed } : item
+        )
+      );
+      setDoctorInvoiceHistory(prev =>
+        prev.map(item =>
+          item.id === invoice.id ? { ...item, is_claimed: nextClaimed } : item
+        )
+      );
+    } catch (error) {
+      console.error('خطأ تحديث حالة المطالبة:', error);
+      alert(error.message || 'حدث خطأ أثناء حفظ حالة المطالبة.');
+    } finally {
+      setUpdatingClaimId(null);
+    }
+  };
   // ==========================================
 // 📊 حالات التقرير الشهري والإصدار الجماعي
 // ==========================================
@@ -5693,7 +5740,7 @@ const sendWhatsApp = async () => {
 
 </div>
 
-            {/* ====================================
+           {/* ====================================
           سجل الفواتير المحفوظة
       ==================================== */}
 
@@ -5714,7 +5761,7 @@ const sendWhatsApp = async () => {
           marginBottom: '15px'
         }}>
           <h3 style={{ margin: 0, fontSize: '17px' }}>
-            🧾 سجل الفواتير المحفوظة
+            🧾 سجل الفواتير المحفوظة ({savedInvoices.length})
           </h3>
 
           <button
@@ -5755,70 +5802,236 @@ const sendWhatsApp = async () => {
           }}>
             لا توجد فواتير محفوظة لهذه الفترة.
           </p>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              minWidth: '520px',
-              direction: 'rtl'
-            }}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>الطبيب</th>
-                  <th style={styles.th}>كود الطبيب</th>
-                  <th style={styles.th}>الفترة</th>
-                  <th style={styles.th}>قيمة الفاتورة</th>
-                  <th style={styles.th}>الحالة</th>
-                </tr>
-              </thead>
+        ) : (() => {
+          const isInvoiceEffectivelyPaid = (inv) =>
+            inv.payment_status === 'paid' ||
+            Boolean(manualPaidMarks[getInvoiceManualKey(inv)]);
 
-              <tbody>
-                {savedInvoices.map(invoice => {
-                  const isPaid = invoice.payment_status === 'paid';
+          const totalCount = savedInvoices.length;
+          const unclaimedCount = savedInvoices.filter(inv => inv.is_claimed === false).length;
+          const paidCount = savedInvoices.filter(inv => isInvoiceEffectivelyPaid(inv)).length;
+          const unpaidCount = totalCount - paidCount;
 
+          const displayedInvoices = savedInvoices.filter(inv => {
+            const paid = isInvoiceEffectivelyPaid(inv);
+            if (invoiceLogFilter === 'unclaimed') return inv.is_claimed === false;
+            if (invoiceLogFilter === 'paid') return paid;
+            if (invoiceLogFilter === 'unpaid') return !paid;
+            return true;
+          });
+
+          const filterButtons = [
+            { id: 'all', label: `الكل (${totalCount})`, activeBg: '#0284c7' },
+            { id: 'unclaimed', label: `⚠️ لم تتم المطالبة (${unclaimedCount})`, activeBg: '#d97706' },
+            { id: 'unpaid', label: `⏳ غير مدفوعة (${unpaidCount})`, activeBg: '#b91c1c' },
+            { id: 'paid', label: `✅ مدفوعة (${paidCount})`, activeBg: '#15803d' }
+          ];
+
+          return (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+                {filterButtons.map(btn => {
+                  const active = invoiceLogFilter === btn.id;
                   return (
-                    <tr key={invoice.id}>
-                      <td style={styles.td}>
-                        {invoice.doctor_name || '—'}
-                      </td>
-
-                      <td style={styles.td}>
-                        {invoice.doctor_id}
-                      </td>
-
-                      <td style={styles.td}>
-                        {months[Number(invoice.invoice_month) - 1] || invoice.invoice_month}
-                        {' '}
-                        {invoice.invoice_year}
-                      </td>
-
-                      <td style={{
-                        ...styles.td,
-                        fontWeight: '800'
-                      }}>
-                        {money(invoice.invoice_total)} ج.م
-                      </td>
-
-                      <td style={styles.td}>
-                        <span style={{
-                          display: 'inline-block',
-                          padding: '5px 10px',
-                          borderRadius: '7px',
-                          fontWeight: '800',
-                          color: isPaid ? '#15803d' : '#b45309',
-                          background: isPaid ? '#dcfce7' : '#fef3c7'
-                        }}>
-                          {isPaid ? 'مدفوعة بالكامل' : 'غير مدفوعة'}
-                        </span>
-                      </td>
-                    </tr>
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onClick={() => setInvoiceLogFilter(btn.id)}
+                      style={{
+                        padding: '7px 14px',
+                        borderRadius: '8px',
+                        border: active ? 'none' : '1px solid #cbd5e1',
+                        background: active ? btn.activeBg : '#f8fafc',
+                        color: active ? '#fff' : '#334155',
+                        fontWeight: '800',
+                        fontSize: '12.5px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {btn.label}
+                    </button>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        )}
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  minWidth: '920px',
+                  direction: 'rtl'
+                }}>
+                  <thead>
+                    <tr>
+                      <th style={styles.th}>رقم الفاتورة</th>
+                      <th style={styles.th}>الطبيب</th>
+                      <th style={styles.th}>كود الطبيب</th>
+                      <th style={styles.th}>الفترة</th>
+                      <th style={styles.th}>تاريخ الإصدار</th>
+                      <th style={styles.th}>قيمة الفاتورة</th>
+                      <th style={styles.th}>المدفوع / المتبقي</th>
+                      <th style={styles.th}>حالة المطالبة</th>
+                      <th style={styles.th}>حالة السداد</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {displayedInvoices.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} style={{ ...styles.td, padding: '22px', color: '#64748b' }}>
+                          لا توجد فواتير مطابقة لهذا التصنيف.
+                        </td>
+                      </tr>
+                    ) : displayedInvoices.map(invoice => {
+                      const isDbPaid = invoice.payment_status === 'paid';
+                      const manualKey = getInvoiceManualKey(invoice);
+                      const isManualPaid = Boolean(manualPaidMarks[manualKey]);
+                      const isEffectivelyPaid = isDbPaid || isManualPaid;
+                      const isClaimed = invoice.is_claimed !== false;
+                      const isUpdatingClaim = updatingClaimId === invoice.id;
+                      const paidAmt = Number(invoice.paid_amount || 0);
+                      const outAmt = Number(
+                        invoice.outstanding_amount ?? invoice.invoice_total
+                      );
+
+                      return (
+                        <tr key={invoice.id}>
+                          <td style={{ ...styles.td, fontWeight: '800' }}>
+                            #{invoice.id}
+                          </td>
+
+                          <td style={{ ...styles.td, fontWeight: '700' }}>
+                            {invoice.doctor_name || '—'}
+                          </td>
+
+                          <td style={styles.td}>
+                            {invoice.doctor_id}
+                          </td>
+
+                          <td style={styles.td}>
+                            {months[Number(invoice.invoice_month) - 1] || invoice.invoice_month}
+                            {' '}
+                            {invoice.invoice_year}
+                          </td>
+
+                          <td style={styles.td}>
+                            {invoice.issued_at
+                              ? new Date(invoice.issued_at).toLocaleDateString('ar-EG')
+                              : '—'}
+                          </td>
+
+                          <td style={{
+                            ...styles.td,
+                            fontWeight: '800',
+                            color: '#0f172a'
+                          }}>
+                            {money(invoice.invoice_total)} ج.م
+                          </td>
+
+                          <td style={{ ...styles.td, fontSize: '12px', lineHeight: '1.6' }}>
+                            <div style={{ color: '#15803d', fontWeight: '700' }}>
+                              مدفوع: {money(isEffectivelyPaid && paidAmt === 0 ? invoice.invoice_total : paidAmt)} ج.م
+                            </div>
+                            {!isEffectivelyPaid && (
+                              <div style={{ color: '#b45309', fontWeight: '700' }}>
+                                متبقي: {money(outAmt)} ج.م
+                              </div>
+                            )}
+                          </td>
+
+                          <td style={styles.td}>
+                            <button
+                              type="button"
+                              disabled={isUpdatingClaim}
+                              onClick={() => toggleInvoiceClaimStatus(invoice)}
+                              title="اضغط للتبديل بين تمت المطالبة ولم تتم المطالبة"
+                              style={{
+                                padding: '6px 11px',
+                                borderRadius: '8px',
+                                border: 'none',
+                                background: isUpdatingClaim
+                                  ? '#cbd5e1'
+                                  : isClaimed
+                                  ? '#dcfce7'
+                                  : '#fef3c7',
+                                color: isUpdatingClaim
+                                  ? '#475569'
+                                  : isClaimed
+                                  ? '#15803d'
+                                  : '#b45309',
+                                fontWeight: '800',
+                                fontSize: '12px',
+                                cursor: isUpdatingClaim ? 'wait' : 'pointer',
+                                whiteSpace: 'nowrap'
+                              }}
+                            >
+                              {isUpdatingClaim
+                                ? '⏳ جاري الحفظ...'
+                                : isClaimed
+                                ? '✅ تمت المطالبة'
+                                : '⚠️ لم تتم المطالبة'}
+                            </button>
+                          </td>
+
+                          <td style={styles.td}>
+                            {isDbPaid ? (
+                              <span style={{
+                                display: 'inline-block',
+                                padding: '6px 10px',
+                                borderRadius: '8px',
+                                fontWeight: '800',
+                                fontSize: '12px',
+                                color: '#15803d',
+                                background: '#dcfce7',
+                                whiteSpace: 'nowrap'
+                              }}>
+                                ✅ مدفوعة بالكامل
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextMarks = {
+                                    ...manualPaidMarks,
+                                    [manualKey]: !manualPaidMarks[manualKey]
+                                  };
+                                  setManualPaidMarks(nextMarks);
+                                  try {
+                                    localStorage.setItem(
+                                      'doctoreg_manual_paid_marks',
+                                      JSON.stringify(nextMarks)
+                                    );
+                                  } catch (err) {
+                                    console.error(err);
+                                  }
+                                }}
+                                title="اضغط لتبديل حالة السداد (متزامنة مع الجدول بالأعلى)"
+                                style={{
+                                  display: 'inline-block',
+                                  padding: '6px 10px',
+                                  borderRadius: '8px',
+                                  border: 'none',
+                                  fontWeight: '800',
+                                  fontSize: '12px',
+                                  cursor: 'pointer',
+                                  whiteSpace: 'nowrap',
+                                  color: isManualPaid ? '#15803d' : '#b91c1c',
+                                  background: isManualPaid ? '#dcfce7' : '#fee2e2'
+                                }}
+                              >
+                                {isManualPaid ? '✅ تم السداد' : '⏳ غير مدفوعة'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          );
+        })()}
       </div>
       {!selectedDocId && (
         <div style={{
