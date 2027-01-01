@@ -2992,6 +2992,8 @@ function AccountingPage({ doctors = [], appointments = [], adminToken, fetchData
   const [discount, setDiscount] = React.useState(0);
   const [downloading, setDownloading] = React.useState(false);
   const [sendingWhatsApp, setSendingWhatsApp] = React.useState(false);
+  const [generatingGroupKey, setGeneratingGroupKey] = React.useState('');
+  const [sendingGroupKey, setSendingGroupKey] = React.useState('');
     // حالات سجل الفواتير المحفوظة
   const [savedInvoices, setSavedInvoices] = React.useState([]);
   const [loadingInvoices, setLoadingInvoices] = React.useState(false);
@@ -4441,6 +4443,373 @@ const sendRowWhatsApp = async row => {
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   }
 };
+
+// ==========================================
+// 🏥 الفاتورة المجمّعة لفروع نفس الطبيب (اختياري)
+// ==========================================
+
+const normalizeGroupPhoneKey = (doc) => {
+  const cleanDigits = (val) => {
+    let d = String(val || '').replace(/\D/g, '');
+    if (d.startsWith('0020')) d = d.slice(2);
+    if (d.startsWith('20') && d.length >= 12) d = d.slice(2);
+    if (d.startsWith('0')) d = d.slice(1);
+    return d;
+  };
+  const personal = cleanDigits(doc?.personal_mobile);
+  const clinic = cleanDigits(doc?.mobile);
+  const key = personal.length >= 10 ? personal : clinic.length >= 10 ? clinic : '';
+  return key ? key.slice(-10) : '';
+};
+
+const groupedDoctorBranches = (() => {
+  const map = new Map();
+
+  monthlyReportRows.forEach((row) => {
+    const key = normalizeGroupPhoneKey(row.doctor);
+    if (!key) return;
+
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        displayName: row.doctorName,
+        displayPhone: row.doctor?.personal_mobile || row.doctor?.mobile || key,
+        primaryDoctor: row.doctor,
+        rows: []
+      });
+    }
+
+    map.get(key).rows.push(row);
+  });
+
+  return Array.from(map.values())
+    .filter((group) => group.rows.length > 1)
+    .map((group) => {
+      const sortedRows = [...group.rows].sort(
+        (a, b) => Number(a.doctorId) - Number(b.doctorId)
+      );
+      const totals = sortedRows.reduce(
+        (acc, r) => ({
+          total: acc.total + Number(r.total || 0),
+          completed: acc.completed + Number(r.completed || 0),
+          pending: acc.pending + Number(r.pending || 0),
+          absent: acc.absent + Number(r.absent || 0),
+          totalAmount: acc.totalAmount + Number(r.totalAmount || 0),
+          platformFee: acc.platformFee + Number(r.platformFee || 0),
+          discountAmount: acc.discountAmount + Number(r.discountAmount || 0),
+          finalAmount: acc.finalAmount + Number(r.finalAmount || 0)
+        }),
+        {
+          total: 0,
+          completed: 0,
+          pending: 0,
+          absent: 0,
+          totalAmount: 0,
+          platformFee: 0,
+          discountAmount: 0,
+          finalAmount: 0
+        }
+      );
+
+      return {
+        ...group,
+        rows: sortedRows,
+        totals: {
+          ...totals,
+          finalAmount: Number(totals.finalAmount.toFixed(2))
+        }
+      };
+    });
+})();
+
+const buildCombinedInvoicePdf = async (group, mode = 'blob') => {
+  const fileCode = `DOC-GRP-${selectedYear}${String(selectedMonth).padStart(2, '0')}-${group.key.slice(-4)}`;
+  let wrapper = null;
+  let container = null;
+  const prevScrollY = window.scrollY;
+
+  try {
+    const branchSummaryHtml = group.rows
+      .map((r) => {
+        const loc = [r.doctor?.city, r.doctor?.area].filter(Boolean).join(' - ') || '—';
+        return `
+          <tr>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${escapeInvoiceHtml(r.doctorId)}</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:right;">
+              <b>${escapeInvoiceHtml(r.doctorName)}</b>
+              <div style="font-size:11px;color:#64748b;">${escapeInvoiceHtml(loc)}</div>
+            </td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${r.completed}</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${money(r.totalAmount)} ج.م</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${money(r.platformFee)} ج.م (${r.commissionPercent}%)</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;">${Number(r.discountAmount) > 0 ? `${money(r.discountAmount)} ج.م` : '—'}</td>
+            <td style="padding:8px;border:1px solid #cbd5e1;text-align:center;font-weight:bold;color:#0f766e;">${money(r.finalAmount)} ج.م</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const branchIdsSet = new Set(group.rows.map((r) => String(r.doctorId)));
+    const branchLabelById = new Map(
+      group.rows.map((r) => [
+        String(r.doctorId),
+        [r.doctor?.area || r.doctor?.city || r.doctorName, `كود ${r.doctorId}`].filter(Boolean).join(' - ')
+      ])
+    );
+
+    const completedRows = monthlyAppointments
+      .filter(
+        (app) =>
+          branchIdsSet.has(String(app.doctor_id)) &&
+          getStatus(app.status).completed
+      )
+      .sort((a, b) => {
+        const diff = Number(a.doctor_id) - Number(b.doctor_id);
+        return diff !== 0 ? diff : getAppointmentDate(a) - getAppointmentDate(b);
+      });
+
+    const detailsRowsHtml =
+      completedRows.length === 0
+        ? `<tr><td colspan="5" style="padding:14px;text-align:center;color:#64748b;border:1px solid #e2e8f0;">لا توجد كشوفات مكتملة لهذه الفترة.</td></tr>`
+        : completedRows
+            .map((app, index) => {
+              const appDate = getAppointmentDate(app);
+              const dateLabel = Number.isNaN(appDate.getTime())
+                ? '—'
+                : appDate.toLocaleDateString('ar-EG');
+              const branchRow = group.rows.find((r) => String(r.doctorId) === String(app.doctor_id));
+              const feeVal = app.price ?? branchRow?.fee ?? 0;
+
+              return `
+                <tr>
+                  <td style="padding:7px;border:1px solid #e2e8f0;text-align:center;">${index + 1}</td>
+                  <td style="padding:7px;border:1px solid #e2e8f0;text-align:right;font-size:11.5px;">${escapeInvoiceHtml(branchLabelById.get(String(app.doctor_id)) || app.doctor_id)}</td>
+                  <td style="padding:7px;border:1px solid #e2e8f0;text-align:right;">${escapeInvoiceHtml(app.patient_name || 'غير مسجل')}</td>
+                  <td style="padding:7px;border:1px solid #e2e8f0;text-align:center;">${escapeInvoiceHtml(dateLabel)}</td>
+                  <td style="padding:7px;border:1px solid #e2e8f0;text-align:center;">${money(feeVal)} ج.م</td>
+                </tr>
+              `;
+            })
+            .join('');
+
+    wrapper = document.createElement('div');
+    wrapper.style.position = 'relative';
+    wrapper.style.width = '100%';
+    wrapper.style.background = '#f8fafc';
+    wrapper.style.padding = '16px';
+    wrapper.style.boxSizing = 'border-box';
+    wrapper.style.zIndex = '99999';
+
+    container = document.createElement('div');
+    container.setAttribute('dir', 'rtl');
+    container.style.width = '760px';
+    container.style.maxWidth = '100%';
+    container.style.margin = '0 auto';
+    container.style.background = '#ffffff';
+    container.style.padding = '26px';
+    container.style.color = '#0f172a';
+    container.style.fontFamily = 'Tahoma, Arial, sans-serif';
+    container.style.boxSizing = 'border-box';
+
+    container.innerHTML = `
+      <div style="border-bottom:3px solid #0f766e;padding-bottom:14px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div>
+          <h2 style="margin:0;color:#0f766e;font-size:21px;">فاتورة مجمّعة لفروع الطبيب — دكتور EG</h2>
+          <div style="color:#475569;font-size:13px;margin-top:6px;">الطبيب: <b>${escapeInvoiceHtml(group.displayName)}</b></div>
+          <div style="color:#475569;font-size:12.5px;margin-top:3px;">عدد الفروع: <b>${group.rows.length}</b> | رقم التواصل: <b dir="ltr">${escapeInvoiceHtml(group.displayPhone)}</b></div>
+        </div>
+        <div style="text-align:left;font-size:12.5px;color:#334155;line-height:1.8;">
+          <div>رقم المرجع: <b>${escapeInvoiceHtml(fileCode)}</b></div>
+          <div>الفترة: <b>${escapeInvoiceHtml(`${monthName} ${selectedYear}`)}</b></div>
+          <div>إجمالي الكشوفات المكتملة: <b>${group.totals.completed}</b></div>
+        </div>
+      </div>
+
+      <h3 style="margin:0 0 8px;font-size:14.5px;color:#0f172a;">🏥 ملخص المستحقات حسب الفرع</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px;">
+        <thead>
+          <tr style="background:#f0fdfa;">
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">الكود</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">الفرع / المنطقة</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">مكتمل</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">إجمالي الكشوفات</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">العمولة</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">الخصم</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">الصافي</th>
+          </tr>
+        </thead>
+        <tbody>${branchSummaryHtml}</tbody>
+      </table>
+
+      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13.5px;line-height:2;max-width:390px;margin-right:auto;">
+        <div style="display:flex;justify-content:space-between;"><span>إجمالي الكشوفات المكتملة:</span><b>${money(group.totals.totalAmount)} ج.م</b></div>
+        <div style="display:flex;justify-content:space-between;"><span>إجمالي مستحقات المنصة:</span><b>${money(group.totals.platformFee)} ج.م</b></div>
+        ${Number(group.totals.discountAmount) > 0 ? `<div style="display:flex;justify-content:space-between;"><span>إجمالي الخصومات:</span><b style="color:#dc2626;">- ${money(group.totals.discountAmount)} ج.م</b></div>` : ''}
+        <div style="display:flex;justify-content:space-between;border-top:1px solid #5eead4;padding-top:6px;margin-top:4px;font-size:15px;"><span>صافي المستحق المجمّع:</span><b style="color:#0f766e;">${money(group.totals.finalAmount)} ج.م</b></div>
+      </div>
+
+      <h3 style="margin:0 0 8px;font-size:14.5px;color:#0f172a;">📋 تفاصيل الحجوزات المكتملة (${completedRows.length})</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;">
+        <thead>
+          <tr style="background:#f8fafc;">
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">#</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">الفرع</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:right;">اسم المريض</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">تاريخ الحجز</th>
+            <th style="padding:8px;border:1px solid #cbd5e1;text-align:center;">قيمة الكشف</th>
+          </tr>
+        </thead>
+        <tbody>${detailsRowsHtml}</tbody>
+      </table>
+
+      <div style="margin-top:14px;border-top:1px solid #e2e8f0;padding-top:10px;font-size:12px;color:#475569;line-height:1.9;">
+        <b>طرق السداد:</b><br/>
+        فودافون كاش: 01032368436<br/>
+        إنستاباي: 01225929828<br/>
+        إرسال صورة إيصال التحويل على واتساب: 01147098744
+      </div>
+    `;
+
+    wrapper.appendChild(container);
+    document.body.insertBefore(wrapper, document.body.firstChild);
+    window.scrollTo(0, 0);
+
+    const html2pdfModule = await import('html2pdf.js');
+    const html2pdf = html2pdfModule.default || html2pdfModule;
+
+    if (document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))
+    );
+
+    const worker = html2pdf()
+      .set({
+        margin: [8, 7, 8, 7],
+        filename: `${fileCode}.pdf`,
+        image: { type: 'jpeg', quality: 0.96 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
+      })
+      .from(container);
+
+    if (mode === 'save') {
+      await worker.save();
+      return { fileCode, pdfBlob: null };
+    }
+
+    const pdfBlob = await worker.outputPdf('blob');
+    return { fileCode, pdfBlob };
+  } finally {
+    if (wrapper && wrapper.parentNode) {
+      wrapper.parentNode.removeChild(wrapper);
+    }
+    window.scrollTo(0, prevScrollY);
+  }
+};
+
+const handleDownloadCombinedPDF = async (group) => {
+  try {
+    setGeneratingGroupKey(group.key);
+    await buildCombinedInvoicePdf(group, 'save');
+  } catch (error) {
+    console.error('Combined PDF Download Error:', error);
+    alert('تعذر تحميل الفاتورة المجمّعة PDF.');
+  } finally {
+    setGeneratingGroupKey('');
+  }
+};
+
+const handleSendCombinedWhatsApp = async (group) => {
+  const waWindow = window.open('', '_blank');
+  if (waWindow) {
+    waWindow.document.write(
+      '<div dir="rtl" style="font-family:Arial,sans-serif;text-align:center;padding:50px;">⏳ جاري تجهيز الفاتورة المجمّعة PDF وفتح واتساب...</div>'
+    );
+  }
+
+  let waPhone = '';
+  const branchesLines = group.rows
+    .map((r) => {
+      const loc = [r.doctor?.city, r.doctor?.area].filter(Boolean).join(' - ') || r.doctorName;
+      return `• كود ${r.doctorId} (${loc}): ${r.completed} كشف مكتمل — ${money(r.finalAmount)} ج.م`;
+    })
+    .join('\n');
+
+  const fileCode = `DOC-GRP-${selectedYear}${String(selectedMonth).padStart(2, '0')}-${group.key.slice(-4)}`;
+
+  const baseMessage =
+    `🧾 فاتورة مجمّعة لجميع الفروع — دكتور EG\n\n` +
+    `رقم المرجع: ${fileCode}\n` +
+    `الطبيب: ${group.displayName}\n` +
+    `الفترة: ${monthName} ${selectedYear}\n` +
+    `عدد الفروع: ${group.rows.length}\n\n` +
+    `📌 تفاصيل الفروع:\n${branchesLines}\n\n` +
+    `إجمالي الكشوفات المكتملة: ${group.totals.completed} (${money(group.totals.totalAmount)} ج.م)\n` +
+    `إجمالي مستحقات المنصة: ${money(group.totals.platformFee)} ج.م\n` +
+    (Number(group.totals.discountAmount) > 0
+      ? `إجمالي الخصومات: ${money(group.totals.discountAmount)} ج.م\n`
+      : '') +
+    `✅ صافي المستحق المجمّع: ${money(group.totals.finalAmount)} ج.م\n\n` +
+    `طرق السداد:\n` +
+    `فودافون كاش: 01032368436\n` +
+    `إنستاباي: 01225929828\n\n` +
+    `برجاء إرسال صورة إيصال التحويل بعد السداد على واتساب: 01147098744`;
+
+  let messageToSend = baseMessage;
+
+  try {
+    setSendingGroupKey(group.key);
+
+    waPhone = await resolveFreshDoctorWhatsAppPhone(
+      group.primaryDoctor?.id,
+      group.primaryDoctor
+    );
+
+    if (!waPhone) {
+      if (waWindow && !waWindow.closed) waWindow.close();
+      alert(`لا يوجد رقم واتساب مسجل للطبيب: ${group.displayName}`);
+      return;
+    }
+
+    const { pdfBlob } = await buildCombinedInvoicePdf(group, 'blob');
+    if (pdfBlob) {
+      const formData = new FormData();
+      formData.append('file', pdfBlob, `${fileCode}.pdf`);
+      formData.append('filename', fileCode);
+
+      const uploadRes = await fetch(
+        'https://www.doctoreg.online/backend/api/accounting/invoices/upload-pdf',
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` },
+          body: formData
+        }
+      );
+
+      const uploadData = await uploadRes.json();
+      if (uploadRes.ok && uploadData?.success && uploadData?.url) {
+        messageToSend = `${baseMessage}\n\n📄 رابط تحميل الفاتورة المجمّعة PDF:\n${uploadData.url}`;
+      }
+    }
+  } catch (error) {
+    console.error('Combined WhatsApp Error:', error);
+  } finally {
+    setSendingGroupKey('');
+  }
+
+  if (!waPhone) return;
+
+  const waUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(messageToSend)}`;
+  if (waWindow) {
+    waWindow.location.href = waUrl;
+  } else {
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  }
+};
 // ==========================================
 // 💸 تسجيل تحويل مالي لفاتورة محددة
 // ==========================================
@@ -5854,6 +6223,161 @@ const sendWhatsApp = async () => {
   )}
 
 </div>
+
+{/* ====================================
+          الفاتورة المجمّعة لفروع الطبيب (اختياري)
+      ==================================== */}
+      {groupedDoctorBranches.length > 0 && (
+        <div
+          style={{
+            background: '#f0fdfa',
+            border: '1px solid #99f6e4',
+            borderRadius: '14px',
+            padding: '18px',
+            marginBottom: '22px'
+          }}
+        >
+          <h3 style={{ margin: '0 0 6px', color: '#0f766e', fontSize: '18px' }}>
+            🏥 الفاتورة المجمّعة لفروع نفس الطبيب (اختياري)
+          </h3>
+          <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#475569' }}>
+            الأطباء الذين لديهم أكثر من فرع مرتبط بنفس رقم الموبايل في شهر {monthName} {selectedYear} — لا يغني عن إصدار الفواتير الفردية لكل فرع.
+          </p>
+
+          <div style={{ display: 'grid', gap: '12px' }}>
+            {groupedDoctorBranches.map((group) => {
+              const isDownloading = generatingGroupKey === group.key;
+              const isSending = sendingGroupKey === group.key;
+              const branchIds = group.rows.map((r) => String(r.doctorId));
+
+              return (
+                <div
+                  key={group.key}
+                  style={{
+                    background: '#fff',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '12px',
+                    padding: '14px'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '10px',
+                      marginBottom: '10px'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: '800', fontSize: '15px', color: '#0f172a' }}>
+                        {group.displayName} ({group.rows.length} فروع)
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: '#64748b', marginTop: '2px' }}>
+                        رقم الربط: <span dir="ltr">{group.displayPhone}</span> • إجمالي الكشوفات المكتملة: <b>{group.totals.completed}</b>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        background: '#ecfdf5',
+                        color: '#065f46',
+                        padding: '6px 12px',
+                        borderRadius: '8px',
+                        fontWeight: '900',
+                        fontSize: '14px'
+                      }}
+                    >
+                      الصافي المجمّع: {money(group.totals.finalAmount)} ج.م
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                    {group.rows.map((r) => {
+                      const loc = [r.doctor?.city, r.doctor?.area].filter(Boolean).join(' - ') || 'فرع';
+                      return (
+                        <span
+                          key={r.doctorId}
+                          style={{
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '8px',
+                            padding: '5px 10px',
+                            fontSize: '12px',
+                            color: '#334155'
+                          }}
+                        >
+                          <b>كود {r.doctorId}</b> ({loc}) — {r.completed} كشف — {money(r.finalAmount)} ج.م
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedBulkDoctors((prev) =>
+                          Array.from(new Set([...prev, ...branchIds]))
+                        )
+                      }
+                      style={{
+                        padding: '8px 14px',
+                        background: '#e2e8f0',
+                        color: '#0f172a',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontWeight: '700',
+                        fontSize: '13px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      ☑️ تحديد الفروع للحفظ في السجل
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isDownloading || isSending}
+                      onClick={() => handleDownloadCombinedPDF(group)}
+                      style={{
+                        padding: '8px 14px',
+                        background: isDownloading ? '#94a3b8' : '#0284c7',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontWeight: '700',
+                        fontSize: '13px',
+                        cursor: isDownloading ? 'wait' : 'pointer'
+                      }}
+                    >
+                      {isDownloading ? '⏳ جاري تجهيز PDF...' : '📄 تحميل PDF مجمّع'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isSending || isDownloading}
+                      onClick={() => handleSendCombinedWhatsApp(group)}
+                      style={{
+                        padding: '8px 14px',
+                        background: isSending ? '#94a3b8' : '#25D366',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontWeight: '700',
+                        fontSize: '13px',
+                        cursor: isSending ? 'wait' : 'pointer'
+                      }}
+                    >
+                      {isSending ? '⏳ جاري الإرسال...' : '💬 إرسال فاتورة مجمّعة واتساب'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
            {/* ====================================
           سجل الفواتير المحفوظة
