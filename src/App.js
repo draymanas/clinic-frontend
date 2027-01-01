@@ -3647,8 +3647,8 @@ const platformFee = totalAmount * commissionRate;
   const doctorPhone = String(
     currentDoc?.clinic_whatsapp ||
     currentDoc?.clinic_mobile ||
-    currentDoc?.personal_mobile ||
     currentDoc?.mobile ||
+    currentDoc?.personal_mobile ||
     ''
   ).replace(/\D/g, '');
 
@@ -4173,30 +4173,62 @@ const escapeInvoiceHtml = value =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const resolveFreshDoctorWhatsAppPhone = async (doctorId, fallbackDoc) => {
+  let latestDoc = fallbackDoc || null;
+
+  try {
+    const res = await fetch(`https://www.doctoreg.online/backend/doctors?t=${Date.now()}`, {
+      cache: 'no-store'
+    });
+    if (res.ok) {
+      const list = await res.json();
+      const found = Array.isArray(list)
+        ? list.find((d) => Number(d.id) === Number(doctorId))
+        : null;
+      if (found) latestDoc = found;
+    }
+  } catch (err) {
+    console.warn('تعذر تحديث رقم الطبيب لحظياً، سيتم استخدام الرقم المحمل مسبقاً:', err);
+  }
+
+  const normalizeWaPhone = (value) => {
+    let digits = String(value || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0020')) digits = digits.slice(2);
+    if (digits.startsWith('20')) return digits;
+    if (digits.startsWith('0')) return `20${digits.slice(1)}`;
+    if (digits.length === 10 && digits.startsWith('1')) return `20${digits}`;
+    return digits;
+  };
+
+  const isEgyptMobile = (value) => {
+    const digits = String(value || '').replace(/\D/g, '');
+    return (
+      /^01[0125]\d{8}$/.test(digits) ||
+      /^201[0125]\d{8}$/.test(digits) ||
+      /^00201[0125]\d{8}$/.test(digits) ||
+      /^1[0125]\d{8}$/.test(digits)
+    );
+  };
+
+  // الأولوية لرقم العيادة أولاً، وإن كان أرضياً أو فارغاً يرجع للموبايل الشخصي
+  const clinicPhone = latestDoc?.clinic_whatsapp || latestDoc?.clinic_mobile || latestDoc?.mobile || '';
+  const personalPhone = latestDoc?.personal_mobile || '';
+
+  const pickedPhone = isEgyptMobile(clinicPhone)
+    ? clinicPhone
+    : isEgyptMobile(personalPhone)
+    ? personalPhone
+    : clinicPhone || personalPhone;
+
+  return normalizeWaPhone(pickedPhone);
+};
+
 const sendRowWhatsApp = async row => {
   const doc = row.doctor;
   if (!doc) return;
 
-  const rawPhone = String(
-    doc.clinic_whatsapp ||
-    doc.clinic_mobile ||
-    doc.personal_mobile ||
-    doc.mobile ||
-    ''
-  ).replace(/\D/g, '');
-
-  const waPhone = !rawPhone
-    ? ''
-    : rawPhone.startsWith('20')
-    ? rawPhone
-    : rawPhone.startsWith('0')
-    ? `20${rawPhone.slice(1)}`
-    : rawPhone;
-
-  if (!waPhone) {
-    alert(`لا يوجد رقم واتساب مسجل للطبيب: ${row.doctorName}`);
-    return;
-  }
+  let waPhone = '';
 
   const rowInvoiceNumber = `DOC-${selectedYear}${String(selectedMonth).padStart(2, '0')}-${row.doctorId}`;
   const roundedFinal = Number(Number(row.finalAmount || 0).toFixed(2));
@@ -4235,8 +4267,15 @@ const sendRowWhatsApp = async row => {
   let container = null;
   const prevScrollY = window.scrollY;
 
-  try {
+ try {
     setSendingRowDoctorId(String(row.doctorId));
+
+    waPhone = await resolveFreshDoctorWhatsAppPhone(row.doctorId, doc);
+    if (!waPhone) {
+      if (waWindow && !waWindow.closed) waWindow.close();
+      alert(`لا يوجد رقم واتساب مسجل للطبيب: ${row.doctorName}`);
+      return;
+    }
 
     const completedRows = monthlyAppointments
       .filter(
@@ -4755,11 +4794,6 @@ const downloadMonthlyReportExcel = () => {
 const sendWhatsApp = async () => {
     if (!currentDoc) return;
 
-    if (!whatsappPhone) {
-      alert('لا يوجد رقم واتساب مسجل لهذا الطبيب.');
-      return;
-    }
-
     // فتح نافذة واتساب فوراً لتفادي منع النوافذ المنبثقة
     const waWindow = window.open('', '_blank');
     if (waWindow) {
@@ -4769,9 +4803,17 @@ const sendWhatsApp = async () => {
     }
 
     let messageToSend = finalMessage;
+    let targetWaPhone = whatsappPhone;
 
     try {
       setSendingWhatsApp(true);
+
+      targetWaPhone = await resolveFreshDoctorWhatsAppPhone(currentDoc.id, currentDoc);
+      if (!targetWaPhone) {
+        if (waWindow && !waWindow.closed) waWindow.close();
+        alert('لا يوجد رقم واتساب مسجل لهذا الطبيب.');
+        return;
+      }
 
       if (invoiceRef.current) {
         const html2pdfModule = await import('html2pdf.js');
@@ -4825,8 +4867,7 @@ const sendWhatsApp = async () => {
       setSendingWhatsApp(false);
     }
 
-    const waUrl = `https://wa.me/${whatsappPhone}?text=${encodeURIComponent(messageToSend)}`;
-
+    const waUrl = `https://wa.me/${targetWaPhone}?text=${encodeURIComponent(messageToSend)}`;
     if (waWindow) {
       waWindow.location.href = waUrl;
     } else {
