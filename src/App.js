@@ -8605,7 +8605,15 @@ const handleLogout = async () => {
             <Route path="/join" element={<DoctorRegister />} />
 
             {/* لوحة تحكم الأطباء */}
-            <Route path="/dashboard" element={<DoctorDashboard doctorId={currentUser?.id} />} />
+           <Route
+  path="/dashboard"
+  element={
+    <DoctorDashboard
+      doctorId={currentUser?.id}
+      onSwitchBranch={(nextDoctorData) => setCurrentUser(nextDoctorData)}
+    />
+  }
+/>
 
             {/* صفحة الحجز المباشر (الديناميكية) */}
             <Route path="/dr/:doctorCode" element={<DirectBooking />} />

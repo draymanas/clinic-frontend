@@ -129,7 +129,7 @@ const parseDoctorAvailability = (rawAvailability) => {
     return initialAvailability;
 };
 
-const DoctorDashboard = ({ doctorId }) => {
+const DoctorDashboard = ({ doctorId, onSwitchBranch }) => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -377,6 +377,86 @@ let wrapper = null;
   const [availability, setAvailability] = useState({});
   const [selectedFile, setSelectedFile] = useState(null);
 
+const [branches, setBranches] = useState([]);
+  const [switchingBranchId, setSwitchingBranchId] = useState(null);
+
+  const fetchDoctorBranches = async () => {
+    try {
+      const savedUser = JSON.parse(localStorage.getItem('saved_user') || 'null');
+      const token = savedUser?.token || '';
+      if (!token) return;
+
+      const res = await fetch('https://www.doctoreg.online/backend/api/doctor/branches', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store'
+      });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.branches)) {
+        setBranches(data.branches);
+      } else {
+        setBranches([]);
+      }
+    } catch (err) {
+      console.error('Fetch Branches Error:', err);
+    }
+  };
+
+  const handleSwitchBranch = async (targetBranchId) => {
+    if (!targetBranchId || Number(targetBranchId) === Number(doctorId) || switchingBranchId) return;
+
+    try {
+      setSwitchingBranchId(targetBranchId);
+      const savedUser = JSON.parse(localStorage.getItem('saved_user') || 'null');
+      const token = savedUser?.token || '';
+
+      const res = await fetch('https://www.doctoreg.online/backend/api/doctor/switch-branch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ branchId: Number(targetBranchId) })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.doctor) {
+        alert(data?.message || 'تعذر الانتقال إلى هذا الفرع');
+        return;
+      }
+
+      const nextUser = {
+        ...data.doctor,
+        role: 'doctor',
+        token: data.token || ''
+      };
+
+      localStorage.setItem('saved_doctor_id', String(data.doctor.id));
+      localStorage.setItem('saved_user', JSON.stringify(nextUser));
+
+      if (Array.isArray(data.branches)) {
+        setBranches(data.branches);
+      }
+
+      setInvoices([]);
+      setSelectedPayInvoice(null);
+      setInvoicesError('');
+      setShowInvoices(false);
+      setIsEditingProfile(false);
+
+      if (typeof onSwitchBranch === 'function') {
+        setLoading(true);
+        onSwitchBranch(nextUser);
+      } else {
+        window.location.reload();
+      }
+    } catch (err) {
+      console.error('Switch Branch Error:', err);
+      alert('❌ حدث خطأ أثناء الانتقال للفرع');
+    } finally {
+      setSwitchingBranchId(null);
+    }
+  };
+
   // دالة جلب البيانات (الحجوزات + بيانات البروفايل)
 const fetchDoctorData = async () => {
     try {
@@ -417,6 +497,7 @@ const fetchDoctorData = async () => {
   useEffect(() => {
     if (doctorId) {
       fetchDoctorData();
+      fetchDoctorBranches();
     } else {
       setLoading(false);
     }
@@ -662,6 +743,68 @@ if (!doctorId) {
         </div>
       </div>
 
+      {branches.length > 1 && (
+        <div
+          style={{
+            backgroundColor: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            borderRadius: '14px',
+            padding: '14px 16px',
+            marginBottom: '20px'
+          }}
+        >
+          <div style={{ fontWeight: 'bold', color: '#166534', marginBottom: '4px', fontSize: '15px' }}>
+            🏥 التنقل بين فروعك ({branches.length} فروع)
+          </div>
+          <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '12px' }}>
+            اضغط على أي فرع لعرض حجوزاته وفواتيره مباشرة بدون تسجيل خروج:
+          </div>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            {branches.map((branch) => {
+              const isCurrent = Number(branch.id) === Number(doctorId);
+              const isSwitching = Number(switchingBranchId) === Number(branch.id);
+              const locationLabel =
+                [branch.city, branch.area].filter(Boolean).join(' - ') ||
+                branch.address ||
+                'فرع مسجل';
+
+              return (
+                <button
+                  key={branch.id}
+                  type="button"
+                  disabled={isCurrent || Boolean(switchingBranchId)}
+                  onClick={() => handleSwitchBranch(branch.id)}
+                  style={{
+                    textAlign: 'right',
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    border: isCurrent ? '2px solid #2d6a4f' : '1px solid #cbd5e1',
+                    backgroundColor: isCurrent ? '#2d6a4f' : '#fff',
+                    color: isCurrent ? '#fff' : '#0f172a',
+                    cursor: isCurrent ? 'default' : switchingBranchId ? 'wait' : 'pointer',
+                    minWidth: '175px',
+                    boxShadow: isCurrent ? '0 3px 10px rgba(45,106,79,0.2)' : '0 1px 4px rgba(0,0,0,0.04)'
+                  }}
+                >
+                  <div style={{ fontWeight: 'bold', fontSize: '13.5px', marginBottom: '3px' }}>
+                    {isCurrent ? '✅ ' : '📍 '}
+                    {locationLabel}
+                  </div>
+                  <div style={{ fontSize: '12px', opacity: isCurrent ? 0.92 : 0.75 }}>
+                    {branch.name} • كود: {branch.id}
+                  </div>
+                  {isSwitching && (
+                    <div style={{ fontSize: '11.5px', marginTop: '4px', fontWeight: 'bold' }}>
+                      ⏳ جاري التبديل...
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       { showInvoices ? (
         <div style={{ backgroundColor: '#fff', borderRadius: '14px', padding: '20px', boxShadow: '0 4px 15px rgba(0,0,0,0.08)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '15px' }}>
@@ -769,6 +912,7 @@ if (!doctorId) {
             </div>
           )}
         </div>
+        
       ) : !isEditingProfile ? (
         <>
           {/* --- كارت رابط الحجز المباشر --- */}
